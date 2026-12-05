@@ -1,0 +1,135 @@
+package com.nexahome.service;
+
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.annotation.PostConstruct;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import com.nexahome.adapter.ManagedDevice;
+import com.nexahome.dto.DeviceDtos.DeviceDto;
+import com.nexahome.dto.DeviceDtos.KindOffer;
+import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
+import com.nexahome.entity.DeviceEntity;
+import com.nexahome.enums.DeviceKind;
+import com.nexahome.enums.Vendor;
+import com.nexahome.exception.NotFoundException;
+import com.nexahome.factory.DeviceSpec;
+import com.nexahome.factory.VendorDeviceFactory;
+import com.nexahome.repository.DeviceRepository;
+
+@Component
+public class DeviceRegistry {
+    private static final Logger log = LoggerFactory.getLogger(DeviceRegistry.class);
+
+    private final Map<Vendor, VendorDeviceFactory> factories = new EnumMap<>(Vendor.class);
+    private final Map<String, ManagedDevice> devices = new ConcurrentHashMap<>();
+    private final DeviceRepository repository;
+    private final LiveFeedPublisher feed;
+
+    public DeviceRegistry(List<VendorDeviceFactory> factoryList, DeviceRepository repository, LiveFeedPublisher feed) {
+        factoryList.forEach(f -> factories.put(f.vendor(), f));
+        this.repository = repository;
+        this.feed = feed;
+    }
+
+    // rebuild the live device objects from the saved rows
+    @PostConstruct
+    void loadSavedDevices() {
+        for (DeviceEntity e : repository.findAll()) {
+            try {
+                ManagedDevice device = factoryFor(e.getVendor()).create(e.getKind(),
+                        new DeviceSpec(e.getId(), e.getHouseholdId(), e.getName(), e.getRoomId(), e.getSettings()));
+                device.restore(e.getSettings(), e.getStatus(), e.getStatusMessage());
+                track(device);
+            } catch (RuntimeException ex) {
+                log.warn("Could not rebuild device {} ({} {}): {}", e.getId(), e.getVendor(), e.getKind(), ex.getMessage());
+            }
+        }
+        log.info("Loaded {} devices", devices.size());
+    }
+
+    public ManagedDevice register(String homeId, Vendor vendor, DeviceKind kind, String name, String roomId,
+                                  Map<String, String> params) {
+        return register(null, homeId, vendor, kind, name, roomId, params);
+    }
+
+    public ManagedDevice register(String id, String homeId, Vendor vendor, DeviceKind kind, String name, String roomId,
+                                  Map<String, String> params) {
+        String deviceId = id != null ? id : UUID.randomUUID().toString();
+        ManagedDevice device = factoryFor(vendor).create(kind, new DeviceSpec(deviceId, homeId, name, roomId, params));
+        DeviceEntity entity = new DeviceEntity(deviceId, homeId, vendor, kind, name, roomId);
+        entity.capture(device);
+        repository.save(entity);
+        track(device);
+        feed.publishDeviceStatus(homeId, DeviceDto.from(device));
+        return device;
+    }
+
+    public void remove(String deviceId) {
+        ManagedDevice device = require(deviceId);
+        device.setChangeListener(null);
+        devices.remove(deviceId);
+        repository.deleteById(deviceId);
+    }
+
+    public Optional<ManagedDevice> find(String deviceId) {
+        return Optional.ofNullable(devices.get(deviceId));
+    }
+
+    public ManagedDevice require(String deviceId) {
+        return find(deviceId).orElseThrow(() -> new NotFoundException("Device", deviceId));
+    }
+
+    public List<ManagedDevice> listByHome(String homeId) {
+        return devices.values().stream()
+                .filter(d -> d.getHomeId().equals(homeId))
+                .sorted(Comparator.comparing(ManagedDevice::getRoomId).thenComparing(ManagedDevice::getName))
+                .toList();
+    }
+
+    public Collection<ManagedDevice> all() {
+        return List.copyOf(devices.values());
+    }
+
+    public List<VendorCatalogEntry> catalog() {
+        return factories.values().stream()
+                .map(f -> new VendorCatalogEntry(f.vendor().name(), f.vendor().getDisplayName(),
+                        Arrays.stream(DeviceKind.values())
+                                .map(k -> new KindOffer(k, f.supportedKinds().contains(k)))
+                                .toList()))
+                .toList();
+    }
+
+    private VendorDeviceFactory factoryFor(Vendor vendor) {
+        VendorDeviceFactory factory = factories.get(vendor);
+        if (factory == null) {
+            throw new IllegalArgumentException("No factory registered for vendor " + vendor);
+        }
+        return factory;
+    }
+
+    private void track(ManagedDevice device) {
+        device.setChangeListener(this::onDeviceChanged);
+        devices.put(device.getId(), device);
+    }
+
+    // called by every device when it changes: save it and push it to the frontend
+    private void onDeviceChanged(ManagedDevice device) {
+        repository.findById(device.getId()).ifPresent(entity -> {
+            entity.capture(device);
+            repository.save(entity);
+        });
+        feed.publishDeviceStatus(device.getHomeId(), DeviceDto.from(device));
+    }
+}

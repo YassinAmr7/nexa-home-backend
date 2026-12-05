@@ -1,0 +1,79 @@
+package com.nexahome.controller;
+
+import java.util.List;
+import java.util.Map;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.nexahome.dto.DeviceDtos.AddDeviceRequest;
+import com.nexahome.dto.DeviceDtos.DeviceDto;
+import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
+import com.nexahome.service.HomeService;
+import com.nexahome.util.CurrentUser;
+
+@RestController
+@RequestMapping("/api/v1")
+public class DeviceApiController {
+    private final HomeService home;
+
+    public DeviceApiController(HomeService home) {
+        this.home = home;
+    }
+
+    @GetMapping("/vendors")
+    public List<VendorCatalogEntry> vendors() {
+        return home.vendorCatalog();
+    }
+
+    @GetMapping("/homes/{homeId}/devices")
+    public List<DeviceDto> list(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
+        return home.listDevices(CurrentUser.id(jwt), homeId);
+    }
+
+    @PostMapping("/homes/{homeId}/devices")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DeviceDto add(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                         @Valid @RequestBody AddDeviceRequest req) {
+        return home.addDevice(CurrentUser.id(jwt), homeId, req);
+    }
+
+    @GetMapping("/devices/{id}")
+    public DeviceDto get(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return home.getDevice(CurrentUser.id(jwt), id);
+    }
+
+    @PatchMapping("/devices/{id}/settings")
+    public DeviceDto settings(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
+                              @RequestBody Map<String, Object> settings) {
+        return home.updateSettings(CurrentUser.id(jwt), id, settings);
+    }
+
+    @PostMapping("/devices/{id}/on")
+    public DeviceDto on(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return home.turnOn(CurrentUser.id(jwt), id);
+    }
+
+    @PostMapping("/devices/{id}/off")
+    public DeviceDto off(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return home.turnOff(CurrentUser.id(jwt), id);
+    }
+
+    @DeleteMapping("/devices/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        home.removeDevice(CurrentUser.id(jwt), id);
+    }
+}

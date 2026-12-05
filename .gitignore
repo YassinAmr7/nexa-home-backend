@@ -1,0 +1,14 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Frontend
+node_modules/
+dist/
+.env.local
+
+# Local H2 database (created if the app is started from the repo root)
+data/
