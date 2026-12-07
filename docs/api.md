@@ -23,6 +23,7 @@ This is the frozen contract the frontend is built against (MSW mocks use these e
 | 400 | `NOT_A_GUEST` | Setting guest permissions on a non-guest |
 | 401 | `BAD_CREDENTIALS` | Wrong email or password |
 | 403 | `FORBIDDEN` | Not a member of the household, or role too low |
+| 403 | `ACCESS_DENIED` | Device action refused by the Proxy: not a member, or a guest outside their rooms/devices/days/time window. `message` says why, e.g. `Access denied (Proxy): guests may not control devices in this room (Bedroom Lamp)` |
 | 404 | `NOT_FOUND` | Unknown id |
 | 409 | `EMAIL_TAKEN`, `ALREADY_MEMBER`, `LAST_OWNER`, `DEVICE_UNAVAILABLE` | Conflicts |
 
@@ -174,6 +175,7 @@ Returns a list of `DeviceDto`, sorted by room and then name. Any member can call
 `params` is optional. Plugs take `loadWatts` and bulbs take `ratedWatts`. Returns `DeviceDto`. If the vendor doesn't make that kind, the response is `400 UNSUPPORTED_DEVICE`.
 
 ### `POST /devices/{id}/on` / `POST /devices/{id}/off` -> 200, `DeviceDto`
+Goes through the `DeviceControlProxy`, like `PATCH /devices/{id}/settings`: guests get `403 ACCESS_DENIED` outside their permissions.
 `409 DEVICE_UNAVAILABLE` when the device is FAULT (turning on) or OFFLINE (anything).
 
 ### `PATCH /devices/{id}/settings` -> 200, `DeviceDto`
