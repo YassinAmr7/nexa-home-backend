@@ -8,19 +8,23 @@ import org.springframework.stereotype.Service;
 
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.adapter.SmartDevice;
+import com.nexahome.command.DeviceCommand;
 import com.nexahome.dto.DeviceDtos.AddDeviceRequest;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.enums.Role;
+import com.nexahome.proxy.DeviceController;
 
 @Service
 public class HomeService {
     private final HouseholdService households;
     private final DeviceRegistry devices;
+    private final DeviceController controller;
 
-    public HomeService(HouseholdService households, DeviceRegistry devices) {
+    public HomeService(HouseholdService households, DeviceRegistry devices, DeviceController controller) {
         this.households = households;
         this.devices = devices;
+        this.controller = controller;
     }
 
     public List<DeviceDto> listDevices(String userId, String homeId) {
@@ -54,25 +58,42 @@ public class HomeService {
     }
 
     public DeviceDto turnOn(String userId, String deviceId) {
-        return act(userId, deviceId, SmartDevice::turnOn);
+        return act(userId, deviceId, "turn on", SmartDevice::turnOn);
     }
 
     public DeviceDto turnOff(String userId, String deviceId) {
-        return act(userId, deviceId, SmartDevice::turnOff);
+        return act(userId, deviceId, "turn off", SmartDevice::turnOff);
     }
 
     public DeviceDto updateSettings(String userId, String deviceId, Map<String, Object> settings) {
         if (settings == null || settings.isEmpty()) {
             throw new IllegalArgumentException("Send at least one setting, e.g. {\"brightness\": 60}");
         }
-        return act(userId, deviceId, d -> settings.forEach(d::applySetting));
+        return act(userId, deviceId, "apply settings " + settings, d -> settings.forEach(d::applySetting));
     }
 
-    // TODO: run this through CommandInvoker + DeviceControlProxy (guests are not restricted yet)
-    private DeviceDto act(String userId, String deviceId, Consumer<SmartDevice> action) {
+    // TODO: replace DirectAction with Nejar's commands
+    private DeviceDto act(String userId, String deviceId, String description, Consumer<SmartDevice> action) {
         ManagedDevice device = devices.require(deviceId);
-        households.requireMember(userId, device.getHomeId());
-        action.accept(device);
+        controller.execute(userId, new DirectAction(device, description, action), deviceId);
         return DeviceDto.from(device);
+    }
+
+    private record DirectAction(SmartDevice device, String description, Consumer<SmartDevice> action)
+            implements DeviceCommand {
+        @Override
+        public void execute() {
+            action.accept(device);
+        }
+
+        @Override
+        public void undo() {
+            throw new UnsupportedOperationException("Undo is not available for this action yet");
+        }
+
+        @Override
+        public String describe() {
+            return description + " " + device.getName();
+        }
     }
 }
