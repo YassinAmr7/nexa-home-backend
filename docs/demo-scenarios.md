@@ -1,6 +1,6 @@
 # Demo scenarios
 
-One runnable scenario per pattern: steps to follow, what you should see, and the matching test.
+One runnable scenario per pattern: steps to follow and what you should see.
 The steps use Swagger (`/swagger-ui.html`). Log in as `omar@nexa.home` / `password123` and click **Authorize** first.
 
 ## Abstract Factory (Yassin)
@@ -12,8 +12,6 @@ The steps use Swagger (`/swagger-ui.html`). Log in as `omar@nexa.home` / `passwo
 3. `POST /devices/{id}/on` with the new id: status is ONLINE and `powerWatts` is 2000.
 4. Repeat step 2 with `"vendor": "LUMAX", "kind": "CLIMATE"`: 400 `UNSUPPORTED_DEVICE`.
 
-Tests: `VendorDeviceFactoryTest`, `DeviceApiTest.vendorThatDoesNotMakeAKindIsRejected`
-
 ## Adapter (Yassin)
 
 The same two calls work on lamps from different vendors, even though their SDKs are different.
@@ -22,8 +20,6 @@ The same two calls work on lamps from different vendors, even though their SDKs 
    `powerWatts` is 4.8 (60% of 8 W). The SDK received `dim 0.6` and reported 4800 mW.
 2. `PATCH /devices/dev-living-ceiling/settings` (LumaX) with `{ "brightness": 50 }`: `powerWatts` is 6 (50% of 12 W).
 3. `PATCH /devices/dev-living-ac/settings` (ThermaCore) with `{ "setpoint": 22.5 }`: the SDK stores 225, the API shows 22.5.
-
-Tests: `AdapterTest`, mainly `voltHomeLightTranslatesPercentToDimFraction` and `thermaCoreConvertsTenthsOfADegree`
 
 ## Proxy
 _TODO Adam_
