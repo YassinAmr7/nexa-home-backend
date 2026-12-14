@@ -26,7 +26,7 @@ This is the frozen contract the frontend is built against (MSW mocks use these e
 | 403 | `ACCESS_DENIED` | Device action refused by the Proxy: not a member, or a guest outside their rooms/devices/days/time window. `message` says why, e.g. `Access denied (Proxy): guests may not control devices in this room (Bedroom Lamp)` |
 | 404 | `NOT_FOUND` | Unknown id or URL |
 | 405 | `METHOD_NOT_ALLOWED` | The URL exists but not with this HTTP method |
-| 409 | `EMAIL_TAKEN`, `ALREADY_MEMBER`, `LAST_OWNER`, `DEVICE_UNAVAILABLE` | Conflicts |
+| 409 | `EMAIL_TAKEN`, `ALREADY_MEMBER`, `LAST_OWNER`, `DEVICE_UNAVAILABLE`, `ALREADY_SUBSCRIBED` | Conflicts |
 
 ## WebSocket (STOMP)
 
@@ -35,7 +35,8 @@ Connect with `@stomp/stompjs` to `ws://localhost:8080/ws` (plain WebSocket, no S
 | Topic | Payload | Owner |
 |---|---|---|
 | `/topic/homes/{homeId}/devices` | `DeviceDto` (same shape as `GET /devices/{id}`), pushed on any device change | M2 + M5 |
-| `/topic/homes/{homeId}/readings` | _TODO M4_ | M4 |
+| `/topic/homes/{homeId}/readings` | `SensorReading`, about every 5 seconds per device | M4 |
+| `/topic/users/{userId}/readings` | `SensorReading`, only for the devices this user subscribed to | M4 |
 | `/topic/homes/{homeId}/alerts` | _TODO M5_ | M5 |
 
 ## Seed data
@@ -46,7 +47,7 @@ Household `home-maadi` ("Maadi Apartment"). Password for all users is `password1
 |---|---|---|
 | Omar (`user-omar`) | omar@nexa.home | OWNER |
 | Mona (`user-mona`) | mona@nexa.home | MEMBER |
-| Cleaner (`user-cleaner`) | cleaner@nexa.home | GUEST: Kitchen + Living lights only, Saturdays 10:00 to 14:00 |
+| Cleaner (`user-cleaner`) | cleaner@nexa.home | GUEST: Kitchen + Living lights only, every day 07:00 to 23:59 |
 
 Floors and rooms: `floor-1` has `room-living` and `room-kitchen`; `floor-2` has `room-bedroom`.
 
@@ -108,7 +109,7 @@ Request `{ "name": "Zamalek Flat" }`. The caller becomes OWNER. Returns `{ id, n
       "permissions": {
         "roomIds": ["room-kitchen", "room-living"],
         "deviceIds": ["dev-kitchen-light", "dev-living-ceiling", "dev-living-lamp"],
-        "days": ["SATURDAY"], "from": "10:00", "to": "14:00" } }
+        "days": [], "from": "07:00", "to": "23:59" } }
   ]
 }
 ```
@@ -197,6 +198,10 @@ Status changes, newest first. Setting changes are not included. `limit` is 1-200
 ]
 ```
 
+### `POST /devices/{id}/readings` -> 200, `DeviceDto` (OWNER or MEMBER)
+Forces a simulated reading, for demos: `{ "metric": "temperature", "value": 27 }`. It goes through the same path as a real one, so rules, alerts and charts react.
+`metric` is `temperature`, `humidity`, `motion` (0 or 1) or `battery`, and the device must have it.
+
 ### `DELETE /devices/{id}` -> 204 (OWNER)
 
 ---
@@ -205,7 +210,63 @@ Status changes, newest first. Setting changes are not included. `limit` is 1-200
 _TODO Nejar_
 
 ## Rules, schedules, readings, subscriptions (M4)
-_TODO Basma_
+
+`SensorReading`:
+```json
+{ "homeId": "home-maadi", "deviceId": "dev-living-temp", "roomId": "room-living", "metric": "temperature", "value": 24.2, "unit": "C", "timestamp": "2026-12-14T19:47:58Z" }
+```
+`metric` is `temperature` (C), `humidity` (%), `motion` (1 or 0), `battery` (%) or `powerW` (W).
+
+### `GET /homes/{homeId}/rules` -> 200
+Any member can call it. Returns a list of rules.
+
+### `POST /homes/{homeId}/rules` -> 201 (OWNER or MEMBER)
+```json
+{
+  "name": "Cool the living room",
+  "trigger": { "type": "SENSOR", "deviceId": "dev-living-temp", "metric": "temperature", "operator": "GREATER_THAN", "threshold": 26 },
+  "conditions": [ { "type": "TIME_RANGE", "fromTime": "08:00", "toTime": "23:00" } ],
+  "actions": [
+    { "type": "ON", "deviceId": "dev-living-ac" },
+    { "type": "SETTING", "deviceId": "dev-living-ac", "settingKey": "setpoint", "settingValue": 22 }
+  ],
+  "cooldownSeconds": 60,
+  "enabled": true
+}
+```
+Returns the same shape plus `id` and `homeId`. `conditions`, `cooldownSeconds` and `enabled` are optional.
+
+`trigger.type` decides which fields are needed:
+
+| type | Fields | Fires |
+|---|---|---|
+| `SENSOR` (default) | `deviceId` (a sensor), `metric`, `operator`, `threshold` | when a reading matches, at most once per `cooldownSeconds` |
+| `TIME` | `time` (`"17:10"`), `days` (`["MONDAY"]`, empty = every day) | at that time on those days, Cairo time |
+| `DEVICE_EVENT` | `deviceId`, `status` (`ONLINE`, `OFF`, `FAULT`, `OFFLINE`) | when the device changes to that status |
+
+- `operator`: `GREATER_THAN`, `LESS_THAN`, `EQUALS`
+- `conditions[].type`: `STATE` (deviceId, metric, operator, value), `HEALTHY` (deviceId), `TIME_RANGE` (fromTime, toTime), `RECENT_MOTION` (deviceId, windowSeconds, expectRecent), `TOTAL_POWER` (operator, value)
+- `actions[].type`: `ON`, `OFF`, `SETTING` (settingKey, settingValue)
+
+### `PUT /rules/{id}` -> 200 / `DELETE /rules/{id}` -> 204 (OWNER or MEMBER)
+`PUT` takes the same body as `POST`.
+
+### `PATCH /rules/{id}/enabled?enabled=false` -> 200 (OWNER or MEMBER)
+
+### `GET /homes/{homeId}/rule-history?limit=50` / `GET /rules/{id}/history?limit=50` -> 200
+Newest first. `limit` is 1-200. `result` is `SUCCESS`, `PARTIAL` or `FAILED`.
+```json
+[ { "ruleId": "48461cd3", "ruleName": "Cool the living room", "cause": "temperature = 27.0", "result": "SUCCESS",
+    "details": "turn on Living Room AC; set setpoint to 22.0 on Living Room AC", "firedAt": "2026-12-14T20:09:48Z" } ]
+```
+
+### `GET /subscriptions` -> 200
+The caller's own subscriptions: `[ { "id": "0c02cea2", "homeId": "home-maadi", "deviceId": "dev-living-temp", "metric": "temperature" } ]`
+
+### `POST /subscriptions` -> 201
+`{ "deviceId": "dev-living-temp", "metric": "temperature" }`. Leave out `metric` to follow every metric of the device. `409 ALREADY_SUBSCRIBED` if it exists.
+
+### `DELETE /subscriptions/{id}` -> 204
 
 ## Alerts, notifications, energy (M5)
 _TODO Sorour_

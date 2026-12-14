@@ -24,6 +24,10 @@ public class LiveFeedPublisher {
         publish(homeId, "alerts", payload);
     }
 
+    public void publishToUser(String userId, Object payload) {
+        messaging.convertAndSend("/topic/users/" + userId + "/readings", payload);
+    }
+
     private void publish(String homeId, String channel, Object payload) {
         messaging.convertAndSend("/topic/homes/" + homeId + "/" + channel, payload);
     }

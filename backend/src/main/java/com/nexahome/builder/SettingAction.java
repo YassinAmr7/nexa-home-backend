@@ -22,4 +22,9 @@ public class SettingAction implements RuleAction {
     public void execute() {
         devices.require(deviceId).applySetting(key, value);
     }
+
+    @Override
+    public String describe() {
+        return "set " + key + " to " + value + " on " + devices.find(deviceId).map(d -> d.getName()).orElse(deviceId);
+    }
 }

@@ -18,6 +18,7 @@ import com.nexahome.repository.HouseholdRepository;
 import com.nexahome.repository.MembershipRepository;
 import com.nexahome.repository.NotificationRepository;
 import com.nexahome.repository.RoomRepository;
+import com.nexahome.repository.RuleExecutionRepository;
 import com.nexahome.repository.RuleRepository;
 import com.nexahome.repository.SceneRepository;
 
@@ -36,6 +37,7 @@ public class HouseholdRemovalService {
     private final NotificationRepository notifications;
     private final DailyEnergyRepository dailyEnergy;
     private final RuleRepository rules;
+    private final RuleExecutionRepository ruleExecutions;
     private final RuleEngine ruleEngine;
 
     public HouseholdRemovalService(HouseholdService householdService, DeviceRegistry devices,
@@ -43,7 +45,8 @@ public class HouseholdRemovalService {
                                    FloorRepository floors, RoomRepository rooms, DeviceGroupRepository groups,
                                    SceneRepository scenes, AlertRepository alerts,
                                    NotificationRepository notifications, DailyEnergyRepository dailyEnergy,
-                                   RuleRepository rules, RuleEngine ruleEngine) {
+                                   RuleRepository rules, RuleExecutionRepository ruleExecutions,
+                                   RuleEngine ruleEngine) {
         this.householdService = householdService;
         this.devices = devices;
         this.households = households;
@@ -56,6 +59,7 @@ public class HouseholdRemovalService {
         this.notifications = notifications;
         this.dailyEnergy = dailyEnergy;
         this.rules = rules;
+        this.ruleExecutions = ruleExecutions;
         this.ruleEngine = ruleEngine;
     }
 
@@ -76,6 +80,7 @@ public class HouseholdRemovalService {
         dailyEnergy.deleteAll(dailyEnergy.findByHomeId(householdId));
         List<RuleEntity> homeRules = rules.findByHomeId(householdId);
         rules.deleteAll(homeRules);
+        ruleExecutions.deleteAll(ruleExecutions.findByHomeId(householdId));
         memberships.deleteAll(memberships.findByHouseholdId(householdId));
         households.deleteById(householdId);
         households.flush();

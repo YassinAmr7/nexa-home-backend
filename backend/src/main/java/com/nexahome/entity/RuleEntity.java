@@ -1,5 +1,7 @@
 package com.nexahome.entity;
 
+import com.nexahome.enums.DeviceStatus;
+import com.nexahome.enums.TriggerType;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +17,12 @@ public class RuleEntity {
     private String triggerMetric;
     private String triggerOperator;
     private double triggerThreshold;
+    @Enumerated(EnumType.STRING)
+    private TriggerType triggerType;
+    @Enumerated(EnumType.STRING)
+    private DeviceStatus triggerStatus;
+    private String triggerTime;
+    private String triggerDays; // comma separated
 
     @ElementCollection(fetch = FetchType.EAGER)
     private List<ActionSpec> actions = new ArrayList<>();
@@ -40,6 +48,15 @@ public class RuleEntity {
     public void setTriggerOperator(String triggerOperator) { this.triggerOperator = triggerOperator; }
     public double getTriggerThreshold() { return triggerThreshold; }
     public void setTriggerThreshold(double triggerThreshold) { this.triggerThreshold = triggerThreshold; }
+    // rules saved before this column existed are sensor rules
+    public TriggerType getTriggerType() { return triggerType == null ? TriggerType.SENSOR : triggerType; }
+    public void setTriggerType(TriggerType triggerType) { this.triggerType = triggerType; }
+    public DeviceStatus getTriggerStatus() { return triggerStatus; }
+    public void setTriggerStatus(DeviceStatus triggerStatus) { this.triggerStatus = triggerStatus; }
+    public String getTriggerTime() { return triggerTime; }
+    public void setTriggerTime(String triggerTime) { this.triggerTime = triggerTime; }
+    public String getTriggerDays() { return triggerDays; }
+    public void setTriggerDays(String triggerDays) { this.triggerDays = triggerDays; }
     public List<ActionSpec> getActions() { return actions; }
     public void setActions(List<ActionSpec> actions) { this.actions = actions == null ? new ArrayList<>() : new ArrayList<>(actions); }
     public List<ConditionSpec> getConditions() { return conditions; }

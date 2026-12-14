@@ -49,6 +49,9 @@ public final class DeviceDtos {
     public record FaultRequest(@Size(max = 120) String reason) {
     }
 
+    public record SimulateReadingRequest(@NotBlank String metric, @NotNull Double value) {
+    }
+
     public record StatusChangeDto(DeviceStatus status, String message, Instant changedAt) {
         public static StatusChangeDto from(DeviceStatusChange c) {
             return new StatusChangeDto(c.getStatus(), c.getMessage(), c.getChangedAt());

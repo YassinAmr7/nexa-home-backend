@@ -2,7 +2,6 @@ package com.nexahome.seed;
 
 import static com.nexahome.seed.SeedIds.*;
 
-import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Map;
 import java.util.Set;
@@ -109,7 +108,7 @@ public class DataSeeder implements CommandLineRunner {
         GuestPermission permission = new GuestPermission(cleanerMembership);
         permission.update(Set.of(ROOM_KITCHEN, ROOM_LIVING),
                 Set.of(KITCHEN_LIGHT, LIVING_CEILING_LIGHT, LIVING_FLOOR_LAMP),
-                Set.of(DayOfWeek.SATURDAY), LocalTime.of(10, 0), LocalTime.of(14, 0));
+                Set.of(), LocalTime.of(7, 0), LocalTime.of(23, 59));
         cleanerMembership.setGuestPermission(permission);
         memberships.save(cleanerMembership);
 

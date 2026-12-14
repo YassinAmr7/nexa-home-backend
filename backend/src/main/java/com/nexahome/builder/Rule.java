@@ -6,8 +6,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 public class Rule {
     private static final Logger log = LoggerFactory.getLogger(Rule.class);
@@ -35,27 +37,36 @@ public class Rule {
 
     public boolean shouldFire(SensorReading reading) {
         synchronized (this) {
-            return canFire(reading, Instant.now());
+            return canFire(trigger.match(reading), Instant.now());
         }
     }
 
     /** Atomically checks the trigger/conditions/cooldown and executes at most once per cooldown window. */
-    public synchronized boolean tryFire(SensorReading reading) {
+    public boolean tryFire(SensorReading reading) {
+        return tryRun(trigger.match(reading), "sensor reading").isPresent();
+    }
+
+    /** Runs the actions if the trigger matched and the rule is allowed to fire now. */
+    public synchronized Optional<RuleRun> tryRun(boolean triggered, String cause) {
         Instant now = Instant.now();
-        if (!canFire(reading, now)) return false;
+        if (!canFire(triggered, now)) return Optional.empty();
         lastFired = now;
+        List<String> done = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
         for (RuleAction action : actions) {
             try {
                 action.execute();
+                done.add(action.describe());
             } catch (RuntimeException ex) {
-                log.error("Action failed for rule '{}' ({})", name, id, ex);
+                log.warn("Action failed for rule '{}' ({}): {}", name, id, ex.getMessage());
+                failed.add(action.describe() + " (" + ex.getMessage() + ")");
             }
         }
-        return true;
+        return Optional.of(new RuleRun(id, name, homeId, cause, List.copyOf(done), List.copyOf(failed), now));
     }
 
-    private boolean canFire(SensorReading reading, Instant now) {
-        if (!enabled || !trigger.match(reading)) return false;
+    private boolean canFire(boolean triggered, Instant now) {
+        if (!enabled || !triggered) return false;
         if (!lastFired.equals(Instant.MIN) && Duration.between(lastFired, now).compareTo(cooldown) < 0) return false;
         return conditions.stream().allMatch(ICondition::isMet);
     }

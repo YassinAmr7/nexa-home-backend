@@ -6,6 +6,7 @@ import com.nexahome.dto.RuleDtos.*;
 import com.nexahome.entity.*;
 import com.nexahome.enums.Role;
 import com.nexahome.enums.DeviceKind;
+import com.nexahome.enums.TriggerType;
 import com.nexahome.exception.NotFoundException;
 import com.nexahome.repository.RuleRepository;
 import com.nexahome.enums.Operator;
@@ -20,11 +21,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class RuleService {
@@ -192,14 +198,7 @@ public class RuleService {
         if (request == null) throw new IllegalArgumentException("Rule request is required");
         requireText(request.name(), "Rule name");
         if (request.trigger() == null) throw new IllegalArgumentException("Rule trigger is required");
-        requireText(request.trigger().deviceId(), "Trigger deviceId");
-        requireText(request.trigger().metric(), "Trigger metric");
-        requireFinite(request.trigger().threshold(), "Trigger threshold");
-        requireOperator(request.trigger().operator(), "Trigger");
-        validateDeviceInHome(request.trigger().deviceId(), homeId, "Trigger");
-        if (devices.require(request.trigger().deviceId()).getKind() != DeviceKind.SENSOR) {
-            throw new IllegalArgumentException("Trigger device must be a sensor");
-        }
+        validateTrigger(homeId, request.trigger());
 
         if (request.cooldownSeconds() != null && request.cooldownSeconds() < 0) {
             throw new IllegalArgumentException("Cooldown cannot be negative");
@@ -264,6 +263,33 @@ public class RuleService {
         }
     }
 
+    private void validateTrigger(String homeId, TriggerBody trigger) {
+        switch (trigger.type()) {
+            case SENSOR -> {
+                validateDeviceInHome(trigger.deviceId(), homeId, "Trigger");
+                requireText(trigger.metric(), "Trigger metric");
+                requireFinite(trigger.threshold(), "Trigger threshold");
+                requireOperator(trigger.operator(), "Trigger");
+                if (devices.require(trigger.deviceId()).getKind() != DeviceKind.SENSOR) {
+                    throw new IllegalArgumentException("Trigger device must be a sensor");
+                }
+            }
+            case TIME -> parseTime(trigger.time());
+            case DEVICE_EVENT -> {
+                validateDeviceInHome(trigger.deviceId(), homeId, "Trigger");
+                if (trigger.status() == null) throw new IllegalArgumentException("Trigger status is required");
+            }
+        }
+    }
+
+    private static LocalTime parseTime(String time) {
+        try {
+            return LocalTime.parse(time).truncatedTo(ChronoUnit.MINUTES);
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException("Trigger time must be HH:mm");
+        }
+    }
+
     private void validateDeviceInHome(String deviceId, String homeId, String field) {
         requireText(deviceId, field + " deviceId");
         var device = devices.require(deviceId);
@@ -305,10 +331,19 @@ public class RuleService {
                         ? 0
                         : r.cooldownSeconds());
 
-        e.setTriggerDeviceId(r.trigger().deviceId());
-        e.setTriggerMetric(r.trigger().metric());
-        e.setTriggerOperator(r.trigger().operator());
-        e.setTriggerThreshold(r.trigger().threshold());
+        TriggerBody t = r.trigger();
+        boolean sensor = t.type() == TriggerType.SENSOR;
+        boolean timed = t.type() == TriggerType.TIME;
+        e.setTriggerType(t.type());
+        e.setTriggerDeviceId(timed ? null : t.deviceId());
+        e.setTriggerMetric(sensor ? t.metric() : null);
+        e.setTriggerOperator(sensor ? t.operator() : null);
+        e.setTriggerThreshold(sensor ? t.threshold() : 0.0);
+        e.setTriggerStatus(t.type() == TriggerType.DEVICE_EVENT ? t.status() : null);
+        e.setTriggerTime(timed ? parseTime(t.time()).toString() : null);
+        e.setTriggerDays(timed
+                ? t.days().stream().sorted().map(DayOfWeek::name).collect(Collectors.joining(","))
+                : null);
 
         e.setActions(new ArrayList<>(r.actions()));
 
@@ -323,12 +358,7 @@ public class RuleService {
         RuleBuilder b = new RuleBuilder(e.getName())
                 .id(e.getId())
                 .forHome(e.getHomeId())
-                .when(new Trigger(
-                        e.getTriggerDeviceId(),
-                        e.getTriggerMetric(),
-                        e.getTriggerThreshold(),
-                        Operator.valueOf(
-                                e.getTriggerOperator())))
+                .when(toTrigger(e))
                 .cooldown(Duration.ofSeconds(
                         e.getCooldownSeconds()))
                 .enabled(e.isEnabled());
@@ -341,6 +371,20 @@ public class RuleService {
                 a -> b.addAction(toAction(a)));
 
         return b.build();
+    }
+
+    private static Trigger toTrigger(RuleEntity e) {
+        return switch (e.getTriggerType()) {
+            case SENSOR -> new Trigger(e.getTriggerDeviceId(), e.getTriggerMetric(), e.getTriggerThreshold(),
+                    Operator.valueOf(e.getTriggerOperator()));
+            case TIME -> Trigger.atTime(LocalTime.parse(e.getTriggerTime()), daysOf(e));
+            case DEVICE_EVENT -> Trigger.onStatus(e.getTriggerDeviceId(), e.getTriggerStatus());
+        };
+    }
+
+    private static Set<DayOfWeek> daysOf(RuleEntity e) {
+        if (e.getTriggerDays() == null || e.getTriggerDays().isEmpty()) return Set.of();
+        return Arrays.stream(e.getTriggerDays().split(",")).map(DayOfWeek::valueOf).collect(Collectors.toSet());
     }
 
     private ICondition toCondition(
@@ -442,10 +486,14 @@ public class RuleService {
                 e.getCooldownSeconds(),
 
                 new TriggerBody(
+                        e.getTriggerType(),
                         e.getTriggerDeviceId(),
                         e.getTriggerMetric(),
                         e.getTriggerOperator(),
-                        e.getTriggerThreshold()),
+                        e.getTriggerType() == TriggerType.SENSOR ? e.getTriggerThreshold() : null,
+                        e.getTriggerStatus(),
+                        e.getTriggerTime(),
+                        daysOf(e)),
 
                 e.getConditions(),
                 e.getActions());

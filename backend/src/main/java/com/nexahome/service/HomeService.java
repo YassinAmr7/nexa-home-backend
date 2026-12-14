@@ -17,6 +17,7 @@ import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.dto.DeviceDtos.StatusChangeDto;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.enums.Role;
+import com.nexahome.simulator.SensorSimulator;
 
 @Service
 public class HomeService {
@@ -26,13 +27,15 @@ public class HomeService {
     private final DeviceRegistry devices;
     private final CommandInvoker invoker;
     private final TopologyService topology;
+    private final SensorSimulator simulator;
 
     public HomeService(HouseholdService households, DeviceRegistry devices, CommandInvoker invoker,
-                       TopologyService topology) {
+                       TopologyService topology, SensorSimulator simulator) {
         this.households = households;
         this.devices = devices;
         this.invoker = invoker;
         this.topology = topology;
+        this.simulator = simulator;
     }
 
     public List<DeviceDto> listDevices(String userId, String homeId) {
@@ -104,6 +107,12 @@ public class HomeService {
     public DeviceDto reconnect(String userId, String deviceId) {
         ManagedDevice device = requireControl(userId, deviceId);
         device.reconnect();
+        return DeviceDto.from(device);
+    }
+
+    public DeviceDto simulateReading(String userId, String deviceId, String metric, double value) {
+        ManagedDevice device = requireControl(userId, deviceId);
+        simulator.force(device, metric, value);
         return DeviceDto.from(device);
     }
 

@@ -1,8 +1,10 @@
 
 package com.nexahome.controller;
 
+import com.nexahome.dto.RuleDtos.RuleExecutionDto;
 import com.nexahome.dto.RuleDtos.RuleRequest;
 import com.nexahome.dto.RuleDtos.RuleResponse;
+import com.nexahome.service.RuleHistoryService;
 import com.nexahome.service.RuleService;
 import com.nexahome.util.CurrentUser;
 
@@ -20,9 +22,11 @@ import java.util.List;
 public class RuleApiController {
 
     private final RuleService ruleService;
+    private final RuleHistoryService history;
 
-    public RuleApiController(RuleService ruleService) {
+    public RuleApiController(RuleService ruleService, RuleHistoryService history) {
         this.ruleService = ruleService;
+        this.history = history;
     }
 
     @GetMapping("/homes/{homeId}/rules")
@@ -31,6 +35,22 @@ public class RuleApiController {
             @PathVariable String homeId) {
 
         return ruleService.list(CurrentUser.id(jwt), homeId);
+    }
+
+    @GetMapping("/homes/{homeId}/rule-history")
+    public List<RuleExecutionDto> homeHistory(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String homeId,
+            @RequestParam(defaultValue = "50") int limit) {
+        return history.forHome(CurrentUser.id(jwt), homeId, limit);
+    }
+
+    @GetMapping("/rules/{ruleId}/history")
+    public List<RuleExecutionDto> ruleHistory(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String ruleId,
+            @RequestParam(defaultValue = "50") int limit) {
+        return history.forRule(CurrentUser.id(jwt), ruleId, limit);
     }
 
     @PostMapping("/homes/{homeId}/rules")

@@ -20,4 +20,9 @@ public class SwitchAction implements RuleAction {
         var device = devices.require(deviceId);
         if (turnOn) device.turnOn(); else device.turnOff();
     }
+
+    @Override
+    public String describe() {
+        return (turnOn ? "turn on " : "turn off ") + devices.find(deviceId).map(d -> d.getName()).orElse(deviceId);
+    }
 }

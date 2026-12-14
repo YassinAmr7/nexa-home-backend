@@ -25,7 +25,7 @@ cd backend
 |---|---|---|
 | Omar | omar@nexa.home | OWNER |
 | Mona | mona@nexa.home | MEMBER |
-| Cleaner | cleaner@nexa.home | GUEST (Kitchen + Living lights, Sat 10:00 to 14:00) |
+| Cleaner | cleaner@nexa.home | GUEST (Kitchen + Living lights, every day 07:00 to 23:59) |
 
 ## Patterns
 

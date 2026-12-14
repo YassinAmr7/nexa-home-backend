@@ -14,7 +14,7 @@ public class LiveReadingsObserver implements SensorObserver {
     }
 
     @Override
-    public void onReading(SensorReading r) {         // ⚠️ اسم الـ method
-        feed.publishReading(r.homeId(), r);          // homeId() افتراض، راجعي SensorReading
+    public void onReading(SensorReading r) {
+        feed.publishReading(r.homeId(), r);
     }
 }

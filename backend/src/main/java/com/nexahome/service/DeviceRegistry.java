@@ -18,6 +18,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 import com.nexahome.adapter.ManagedDevice;
+import com.nexahome.builder.RuleEngine;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.dto.DeviceDtos.KindOffer;
 import com.nexahome.dto.DeviceDtos.StatusChangeDto;
@@ -31,6 +32,7 @@ import com.nexahome.factory.DeviceSpec;
 import com.nexahome.factory.VendorDeviceFactory;
 import com.nexahome.repository.DeviceRepository;
 import com.nexahome.repository.DeviceStatusChangeRepository;
+import com.nexahome.repository.ReadingSubscriptionRepository;
 
 @Component
 public class DeviceRegistry {
@@ -42,14 +44,19 @@ public class DeviceRegistry {
     private final DeviceStatusChangeRepository statusChanges;
     private final LiveFeedPublisher feed;
     private final AlertService alerts;
+    private final ReadingSubscriptionRepository subscriptions;
+    private final RuleEngine rules;
 
     public DeviceRegistry(List<VendorDeviceFactory> factoryList, DeviceRepository repository,
-                          DeviceStatusChangeRepository statusChanges, LiveFeedPublisher feed, AlertService alerts) {
+                          DeviceStatusChangeRepository statusChanges, LiveFeedPublisher feed, AlertService alerts,
+                          ReadingSubscriptionRepository subscriptions, RuleEngine rules) {
         factoryList.forEach(f -> factories.put(f.vendor(), f));
         this.repository = repository;
         this.statusChanges = statusChanges;
         this.feed = feed;
         this.alerts = alerts;
+        this.subscriptions = subscriptions;
+        this.rules = rules;
     }
 
     // rebuild the live device objects from the saved rows
@@ -92,6 +99,7 @@ public class DeviceRegistry {
         devices.remove(deviceId);
         repository.deleteById(deviceId);
         statusChanges.deleteByDeviceId(deviceId);
+        subscriptions.deleteByDeviceId(deviceId);
     }
 
     public List<StatusChangeDto> statusHistory(String deviceId, int limit) {
@@ -150,6 +158,7 @@ public class DeviceRegistry {
         repository.findById(device.getId()).ifPresent(entity -> {
             if (entity.getStatus() != device.getStatus()) {
                 recordStatus(device);
+                rules.deviceStatusChanged(device.getHomeId(), device.getId(), device.getName(), device.getStatus());
             }
             entity.capture(device);
             repository.save(entity);

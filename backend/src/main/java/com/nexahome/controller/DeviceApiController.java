@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.nexahome.dto.DeviceDtos.AddDeviceRequest;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.dto.DeviceDtos.FaultRequest;
+import com.nexahome.dto.DeviceDtos.SimulateReadingRequest;
 import com.nexahome.dto.DeviceDtos.StatusChangeDto;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.service.HomeService;
@@ -78,6 +79,12 @@ public class DeviceApiController {
     @PostMapping("/devices/{id}/off")
     public DeviceDto off(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return home.turnOff(CurrentUser.id(jwt), id);
+    }
+
+    @PostMapping("/devices/{id}/readings")
+    public DeviceDto simulateReading(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
+                                     @Valid @RequestBody SimulateReadingRequest req) {
+        return home.simulateReading(CurrentUser.id(jwt), id, req.metric(), req.value());
     }
 
     @PostMapping("/devices/{id}/fault")
