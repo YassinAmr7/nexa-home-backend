@@ -11,5 +11,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
 
     List<Notification> findByUserIdAndSeenFalseOrderByCreatedAtDesc(String userId);
 
+    List<Notification> findByHomeId(String homeId);
+
     boolean existsByUserIdAndAlertId(String userId, String alertId);
 }

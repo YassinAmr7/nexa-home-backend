@@ -1,12 +1,15 @@
 package com.nexahome.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,10 +19,15 @@ import org.springframework.http.MediaType;
 
 import com.jayway.jsonpath.JsonPath;
 
+import com.nexahome.builder.RuleEngine;
+import com.nexahome.energy.EnergyHistory;
 import com.nexahome.repository.AlertRepository;
+import com.nexahome.repository.DailyEnergyRepository;
 import com.nexahome.repository.DeviceRepository;
 import com.nexahome.repository.FloorRepository;
+import com.nexahome.repository.NotificationRepository;
 import com.nexahome.repository.RoomRepository;
+import com.nexahome.repository.RuleRepository;
 import com.nexahome.repository.SceneRepository;
 import com.nexahome.service.DeviceRegistry;
 
@@ -38,6 +46,16 @@ class HouseholdAndHistoryApiTest extends ApiTestSupport {
     private SceneRepository scenes;
     @Autowired
     private AlertRepository alerts;
+    @Autowired
+    private RuleRepository rules;
+    @Autowired
+    private RuleEngine engine;
+    @Autowired
+    private NotificationRepository notifications;
+    @Autowired
+    private DailyEnergyRepository dailyEnergy;
+    @Autowired
+    private EnergyHistory energyHistory;
 
     @Test
     void onlyTheOwnerCanRenameAHousehold() throws Exception {
@@ -76,7 +94,16 @@ class HouseholdAndHistoryApiTest extends ApiTestSupport {
                 "{\"name\":\"Lamps\",\"deviceIds\":[\"" + device + "\"]}");
         create(owner, "/homes/" + home + "/scenes",
                 "{\"name\":\"Evening\",\"steps\":[{\"deviceId\":\"" + device + "\",\"action\":\"ON\"}]}");
+        String sensor = create(owner, "/homes/" + home + "/devices",
+                "{\"vendor\":\"THERMACORE\",\"kind\":\"SENSOR\",\"name\":\"Hall Probe\",\"roomId\":\"" + room + "\"}");
+        String rule = create(owner, "/homes/" + home + "/rules",
+                "{\"name\":\"Hot hall\",\"trigger\":{\"deviceId\":\"" + sensor + "\",\"metric\":\"temperature\","
+                        + "\"operator\":\"GREATER_THAN\",\"threshold\":1000},"
+                        + "\"actions\":[{\"type\":\"OFF\",\"deviceId\":\"" + device + "\"}]}");
+        energyHistory.record(home, LocalDate.now(), 100, 60);
         devices.require(device).reportFault("test");
+        assertThat(engine.getRules()).anyMatch(r -> r.getId().equals(rule));
+        assertThat(notifications.findAll()).anyMatch(n -> n.getHomeId().equals(home));
 
         mvc.perform(delete("/api/v1/households/" + home).header("Authorization", login("samy@test.home")))
                 .andExpect(status().isForbidden());
@@ -92,6 +119,23 @@ class HouseholdAndHistoryApiTest extends ApiTestSupport {
         assertThat(rooms.existsById(room)).isFalse();
         assertThat(scenes.findByHomeId(home)).isEmpty();
         assertThat(alerts.findByHomeIdOrderByCreatedAtDesc(home)).isEmpty();
+        assertThat(rules.findByHomeId(home)).isEmpty();
+        assertThat(engine.getRules()).noneMatch(r -> r.getId().equals(rule));
+        assertThat(notifications.findAll()).noneMatch(n -> n.getHomeId().equals(home));
+        assertThat(dailyEnergy.findByHomeIdAndDay(home, LocalDate.now())).isEmpty();
+    }
+
+    @Test
+    void notFoundMessagesNameWhatIsMissing() throws Exception {
+        String omar = login("omar@nexa.home");
+        mvc.perform(get("/api/v1/households/no-such-home").header("Authorization", omar))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message", containsString("no-such-home")));
+        mvc.perform(post("/api/v1/households/home-maadi/members").header("Authorization", omar)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ghost@test.home\",\"role\":\"MEMBER\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message", containsString("ghost@test.home")));
     }
 
     @Test
