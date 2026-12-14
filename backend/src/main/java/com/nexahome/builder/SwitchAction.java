@@ -1,6 +1,7 @@
 package com.nexahome.builder;
 
 import com.nexahome.service.DeviceRegistry;
+import java.util.Objects;
 
 public class SwitchAction implements RuleAction {
     private final DeviceRegistry devices;
@@ -8,7 +9,8 @@ public class SwitchAction implements RuleAction {
     private final boolean turnOn;
 
     public SwitchAction(DeviceRegistry devices, String deviceId, boolean turnOn) {
-        this.devices = devices;
+        this.devices = Objects.requireNonNull(devices, "Device registry is required");
+        if (deviceId == null || deviceId.isBlank()) throw new IllegalArgumentException("Action deviceId is required");
         this.deviceId = deviceId;
         this.turnOn = turnOn;
     }
@@ -16,7 +18,6 @@ public class SwitchAction implements RuleAction {
     @Override
     public void execute() {
         var device = devices.require(deviceId);
-        if (turnOn) device.turnOn();
-        else device.turnOff();
+        if (turnOn) device.turnOn(); else device.turnOff();
     }
 }
