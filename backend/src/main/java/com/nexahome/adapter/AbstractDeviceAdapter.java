@@ -6,11 +6,13 @@ import java.util.Map;
 import com.nexahome.enums.DeviceKind;
 import com.nexahome.enums.DeviceStatus;
 import com.nexahome.enums.Vendor;
-import com.nexahome.exception.DeviceUnavailableException;
 import com.nexahome.factory.DeviceSpec;
+import com.nexahome.state.DeviceContext;
+import com.nexahome.state.DeviceState;
+import com.nexahome.state.OffState;
 
 // Base class for all adapters. Subclasses only implement the vendor* methods.
-public abstract class AbstractDeviceAdapter implements ManagedDevice {
+public abstract class AbstractDeviceAdapter implements ManagedDevice, DeviceContext {
     private final String id;
     private final String homeId;
     private final String name;
@@ -18,7 +20,7 @@ public abstract class AbstractDeviceAdapter implements ManagedDevice {
     private final Vendor vendor;
     private final DeviceKind kind;
 
-    private DeviceStatus status = DeviceStatus.OFF;
+    private DeviceState state = OffState.INSTANCE;
     private String statusMessage = "";
     private DeviceChangeListener listener = d -> { };
 
@@ -52,57 +54,28 @@ public abstract class AbstractDeviceAdapter implements ManagedDevice {
     }
 
     protected final void initStatusFromVendor() {
-        status = isVendorOn() ? DeviceStatus.ONLINE : DeviceStatus.OFF;
+        state = DeviceState.forPower(isVendorOn());
     }
 
-    // TODO (Sorour): replace the status switches with the State pattern
     @Override
     public synchronized void turnOn() {
-        switch (status) {
-            case FAULT -> throw new DeviceUnavailableException(name, statusMessage);
-            case OFFLINE -> throw new DeviceUnavailableException(name, "unreachable");
-            default -> {
-                vendorTurnOn();
-                changeStatus(DeviceStatus.ONLINE, "");
-            }
-        }
+        state.turnOn(this);
     }
 
     @Override
     public synchronized void turnOff() {
-        switch (status) {
-            case OFFLINE -> throw new DeviceUnavailableException(name, "unreachable");
-            case FAULT -> {
-                vendorTurnOff();
-                fireChange();
-            }
-            default -> {
-                vendorTurnOff();
-                changeStatus(DeviceStatus.OFF, "");
-            }
-        }
+        state.turnOff(this);
     }
 
     @Override
     public synchronized void applySetting(String key, Object value) {
-        if (status == DeviceStatus.FAULT) {
-            throw new DeviceUnavailableException(name, statusMessage);
-        }
-        if (status == DeviceStatus.OFFLINE) {
-            throw new DeviceUnavailableException(name, "unreachable");
-        }
-        vendorApplySetting(key, value);
-
-        if (isVendorOn() != (status == DeviceStatus.ONLINE)) {
-            status = isVendorOn() ? DeviceStatus.ONLINE : DeviceStatus.OFF;
-        }
-        fireChange();
+        state.applySetting(this, key, value);
     }
 
     @Override
     public synchronized Map<String, Object> getReadings() {
         Map<String, Object> readings = new LinkedHashMap<>();
-        if (status == DeviceStatus.OFFLINE) {
+        if (!state.isReachable()) {
             return readings;
         }
         readings.put("on", isVendorOn());
@@ -113,22 +86,66 @@ public abstract class AbstractDeviceAdapter implements ManagedDevice {
 
     @Override
     public synchronized double getCurrentPowerWatts() {
-        return status == DeviceStatus.OFFLINE ? 0.0 : vendorPowerWatts();
+        return state.isReachable() ? vendorPowerWatts() : 0.0;
     }
 
     @Override
     public synchronized void reportFault(String reason) {
-        changeStatus(DeviceStatus.FAULT, "needs attention: " + reason);
+        state.reportFault(this, reason);
     }
 
     @Override
     public synchronized void goOffline() {
-        changeStatus(DeviceStatus.OFFLINE, "unreachable");
+        state.goOffline(this);
     }
 
     @Override
     public synchronized void reconnect() {
-        changeStatus(isVendorOn() ? DeviceStatus.ONLINE : DeviceStatus.OFF, "");
+        state.reconnect(this);
+    }
+
+    // ---- DeviceContext: the operations the states are allowed to use ----
+
+    @Override
+    public String deviceName() {
+        return name;
+    }
+
+    @Override
+    public String statusMessage() {
+        return statusMessage;
+    }
+
+    @Override
+    public boolean isPoweredOn() {
+        return isVendorOn();
+    }
+
+    @Override
+    public void powerOn() {
+        vendorTurnOn();
+    }
+
+    @Override
+    public void powerOff() {
+        vendorTurnOff();
+    }
+
+    @Override
+    public void applyVendorSetting(String key, Object value) {
+        vendorApplySetting(key, value);
+    }
+
+    @Override
+    public void transitionTo(DeviceState next, String message) {
+        state = next;
+        statusMessage = message;
+        fireChange();
+    }
+
+    @Override
+    public void notifyChanged() {
+        fireChange();
     }
 
     @Override
@@ -153,24 +170,14 @@ public abstract class AbstractDeviceAdapter implements ManagedDevice {
                 vendorTurnOff();
             }
         }
-        if (savedStatus == DeviceStatus.FAULT || savedStatus == DeviceStatus.OFFLINE) {
-            status = savedStatus;
-            statusMessage = savedMessage == null ? "" : savedMessage;
-        } else {
-            initStatusFromVendor();
-            statusMessage = "";
-        }
+        state = DeviceState.forStatus(savedStatus, isVendorOn());
+        boolean broken = savedStatus == DeviceStatus.FAULT || savedStatus == DeviceStatus.OFFLINE;
+        statusMessage = broken && savedMessage != null ? savedMessage : "";
     }
 
     @Override
     public void setChangeListener(DeviceChangeListener listener) {
         this.listener = listener == null ? d -> { } : listener;
-    }
-
-    protected final void changeStatus(DeviceStatus newStatus, String message) {
-        status = newStatus;
-        statusMessage = message;
-        fireChange();
     }
 
     protected final void fireChange() {
@@ -240,7 +247,7 @@ public abstract class AbstractDeviceAdapter implements ManagedDevice {
 
     @Override
     public synchronized DeviceStatus getStatus() {
-        return status;
+        return state.status();
     }
 
     @Override

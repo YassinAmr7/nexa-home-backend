@@ -26,3 +26,5 @@ nexa:
     allowed-origins: http://localhost:5173
   seed:
     enabled: true
+  energy:
+    tariff-egp-per-kwh: 1.68

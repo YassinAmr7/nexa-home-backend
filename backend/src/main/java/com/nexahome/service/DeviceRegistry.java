@@ -36,11 +36,14 @@ public class DeviceRegistry {
     private final Map<String, ManagedDevice> devices = new ConcurrentHashMap<>();
     private final DeviceRepository repository;
     private final LiveFeedPublisher feed;
+    private final AlertService alerts;
 
-    public DeviceRegistry(List<VendorDeviceFactory> factoryList, DeviceRepository repository, LiveFeedPublisher feed) {
+    public DeviceRegistry(List<VendorDeviceFactory> factoryList, DeviceRepository repository, LiveFeedPublisher feed,
+                          AlertService alerts) {
         factoryList.forEach(f -> factories.put(f.vendor(), f));
         this.repository = repository;
         this.feed = feed;
+        this.alerts = alerts;
     }
 
     // rebuild the live device objects from the saved rows
@@ -124,12 +127,13 @@ public class DeviceRegistry {
         devices.put(device.getId(), device);
     }
 
-    // called by every device when it changes: save it and push it to the frontend
+    // called by every device when it changes: save it, push it to the frontend and check for alerts
     private void onDeviceChanged(ManagedDevice device) {
         repository.findById(device.getId()).ifPresent(entity -> {
             entity.capture(device);
             repository.save(entity);
         });
         feed.publishDeviceStatus(device.getHomeId(), DeviceDto.from(device));
+        alerts.onDeviceChanged(device);
     }
 }
