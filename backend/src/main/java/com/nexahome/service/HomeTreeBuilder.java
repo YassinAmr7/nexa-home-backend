@@ -1,5 +1,6 @@
 package com.nexahome.service;
 
+import java.util.List;
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.composite.ComponentGroup;
 import com.nexahome.composite.DeviceLeaf;
@@ -44,11 +45,16 @@ public class HomeTreeBuilder {
                 ComponentGroup roomNode = new ComponentGroup(room.getName());
                 floorNode.add(roomNode);
                 nodes.put(room.getId(), roomNode);
-                for (DeviceGroup group : groups.findByRoomId(room.getId())) {
+                List<DeviceGroup> roomGroups = groups.findByRoomId(room.getId());
+                for (DeviceGroup group : roomGroups) {
                     ComponentGroup groupNode = new ComponentGroup(group.getName());
-                    roomNode.add(groupNode);
                     nodes.put(group.getId(), groupNode);
                     group.getDeviceIds().forEach(id -> groupOfDevice.put(id, groupNode));
+                }
+                // attach after all nodes exist, so a child can be read before its parent
+                for (DeviceGroup group : roomGroups) {
+                    ComponentGroup parent = group.getParentId() == null ? roomNode : nodes.get(group.getParentId());
+                    parent.add(nodes.get(group.getId()));
                 }
             }
         }

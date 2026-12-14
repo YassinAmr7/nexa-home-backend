@@ -24,7 +24,8 @@ This is the frozen contract the frontend is built against (MSW mocks use these e
 | 401 | `BAD_CREDENTIALS` | Wrong email or password |
 | 403 | `FORBIDDEN` | Not a member of the household, or role too low |
 | 403 | `ACCESS_DENIED` | Device action refused by the Proxy: not a member, or a guest outside their rooms/devices/days/time window. `message` says why, e.g. `Access denied (Proxy): guests may not control devices in this room (Bedroom Lamp)` |
-| 404 | `NOT_FOUND` | Unknown id |
+| 404 | `NOT_FOUND` | Unknown id or URL |
+| 405 | `METHOD_NOT_ALLOWED` | The URL exists but not with this HTTP method |
 | 409 | `EMAIL_TAKEN`, `ALREADY_MEMBER`, `LAST_OWNER`, `DEVICE_UNAVAILABLE` | Conflicts |
 
 ## WebSocket (STOMP)
@@ -88,7 +89,7 @@ Request `{ "email", "password" }`. The response has the same shape as register.
 
 ## Households & access (M2)
 
-Only an **OWNER** can invite, change roles, set permissions or remove members.
+Only an **OWNER** can rename or delete the household, invite, change roles, set permissions or remove members.
 
 ### `GET /households` -> 200
 Returns a list of `{ id, name, myRole, memberCount }`.
@@ -111,6 +112,12 @@ Request `{ "name": "Zamalek Flat" }`. The caller becomes OWNER. Returns `{ id, n
   ]
 }
 ```
+
+### `PATCH /households/{id}` -> 200
+Request `{ "name": "New Name" }`. Returns `{ id, name, myRole, memberCount }`.
+
+### `DELETE /households/{id}` -> 204
+Deletes the household with its members, floors, rooms, groups, devices, scenes and alerts. Cannot be undone, so ask for confirmation.
 
 ### `POST /households/{id}/members` -> 201
 Request `{ "email": "mona@nexa.home", "role": "MEMBER" }`. The account must already exist. A new GUEST starts with no rooms. Returns a member object.
@@ -180,6 +187,15 @@ Goes through the `DeviceControlProxy`, like `PATCH /devices/{id}/settings`: gues
 
 ### `PATCH /devices/{id}/settings` -> 200, `DeviceDto`
 `{ "brightness": 60 }` for lights (0-100; 0 switches off) or `{ "setpoint": 22.5 }` for climate (16-30).
+
+### `GET /devices/{id}/history?limit=50` -> 200
+Status changes, newest first. Setting changes are not included. `limit` is 1-200 (default 50). Any member can call it.
+```json
+[
+  { "status": "FAULT", "message": "needs attention: compressor not responding", "changedAt": "2026-12-14T12:59:07.782Z" },
+  { "status": "OFF", "message": "", "changedAt": "2026-12-14T12:59:07.640Z" }
+]
+```
 
 ### `DELETE /devices/{id}` -> 204 (OWNER)
 

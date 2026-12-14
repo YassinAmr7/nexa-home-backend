@@ -1,5 +1,9 @@
 package com.nexahome.composite;
 
+import java.util.Map;
+import com.nexahome.command.DeviceCommand;
+import com.nexahome.command.TurnOffCommand;
+import com.nexahome.enums.DeviceKind;
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.enums.DeviceStatus;
 import java.util.List;
@@ -8,9 +12,12 @@ import java.util.List;
 public record DeviceLeaf(ManagedDevice device) implements HomeComponent {
     public String name() { return device.getName(); }
 
-    public void turnOff() {
-        // An offline device throws, so skip it
-        if (device.getStatus() != DeviceStatus.OFFLINE) device.turnOff();
+    public void turnOff(Map<String, DeviceCommand> batch) {
+        // Sensors and plugs (the fridge) stay on; offline devices cannot be reached
+        boolean switchable = device.getKind() == DeviceKind.LIGHT || device.getKind() == DeviceKind.CLIMATE;
+        if (switchable && device.getStatus() != DeviceStatus.OFFLINE) {
+            batch.put(device.getId(), new TurnOffCommand(device));
+        }
     }
 
     public double powerWatts() { return device.getCurrentPowerWatts(); }

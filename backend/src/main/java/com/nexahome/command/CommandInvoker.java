@@ -1,5 +1,6 @@
 package com.nexahome.command;
 
+import java.time.Instant;
 import com.nexahome.exception.NotFoundException;
 import com.nexahome.proxy.DeviceController;
 import java.util.ArrayDeque;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Component;
 /** Runs commands through the Proxy and keeps one undo history per home. */
 @Component
 public class CommandInvoker {
-    private record Entry(DeviceCommand command, List<String> deviceIds) { }
+    private record Entry(DeviceCommand command, List<String> deviceIds, String userId, Instant at) { }
+    public record HistoryItem(String description, String userId, Instant at, List<String> deviceIds) { }
 
     private final DeviceController controller;
     private final Map<String, Deque<Entry>> history = new HashMap<>();
@@ -24,7 +26,15 @@ public class CommandInvoker {
                                  Collection<String> deviceIds) {
         controller.executeAll(userId, command, deviceIds); // throws if not allowed
         history.computeIfAbsent(homeId, id -> new ArrayDeque<>())
-                .push(new Entry(command, List.copyOf(deviceIds)));
+                .push(new Entry(command, List.copyOf(deviceIds), userId, Instant.now()));
+    }
+
+    /** Newest first. Only commands that can still be undone. */
+    public synchronized List<HistoryItem> history(String homeId) {
+        Deque<Entry> stack = history.getOrDefault(homeId, new ArrayDeque<>());
+        return stack.stream()
+                .map(e -> new HistoryItem(e.command().describe(), e.userId(), e.at(), e.deviceIds()))
+                .toList();
     }
 
     /** Returns false when there is nothing to undo. */

@@ -1,5 +1,8 @@
 package com.nexahome.controller;
 
+import com.nexahome.command.CommandInvoker;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.nexahome.dto.SceneDtos.*;
 import com.nexahome.service.SceneService;
 import com.nexahome.util.CurrentUser;
@@ -47,5 +50,22 @@ public class SceneApiController {
     @PostMapping("/undo")
     public Map<String, Boolean> undo(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
         return Map.of("undone", scenes.undo(CurrentUser.id(jwt), homeId));
+    }
+
+    @PutMapping("/scenes/{sceneId}")
+    public SceneDto update(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                           @PathVariable String sceneId, @Valid @RequestBody SceneRequest req) {
+        return scenes.update(CurrentUser.id(jwt), homeId, sceneId, req);
+    }
+
+    @DeleteMapping("/scenes/{sceneId}")
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                       @PathVariable String sceneId) {
+        scenes.delete(CurrentUser.id(jwt), homeId, sceneId);
+    }
+
+    @GetMapping("/commands")
+    public List<CommandInvoker.HistoryItem> history(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
+        return scenes.history(CurrentUser.id(jwt), homeId);
     }
 }

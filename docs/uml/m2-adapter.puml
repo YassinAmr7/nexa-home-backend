@@ -1,0 +1,86 @@
+@startuml m2-adapter
+!pragma layout smetana
+title Adapter - vendor SDKs to SmartDevice
+left to right direction
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "adapter" {
+  interface SmartDevice <<Target>> {
+    +turnOn()
+    +turnOff()
+    +applySetting(key, value)
+    +getReadings() : Map
+    +getCurrentPowerWatts() : double
+    +getStatus() : DeviceStatus
+  }
+  interface ManagedDevice {
+    +reportFault(reason)
+    +goOffline()
+    +reconnect()
+    +injectReading(metric, value)
+    +snapshotSettings() : Map
+  }
+  abstract class AbstractDeviceAdapter {
+    #{abstract} vendorTurnOn()
+    #{abstract} vendorTurnOff()
+    #{abstract} vendorApplySetting(key, value)
+    #{abstract} vendorReadings() : Map
+    #{abstract} vendorPowerWatts() : double
+  }
+  abstract class AbstractVoltHomeAdapter {
+    #command(json) : VoltHomeStatus
+  }
+  class LumaXLightAdapter <<Adapter>>
+  class LumaXMotionSensorAdapter <<Adapter>>
+  class VoltHomeLightAdapter <<Adapter>>
+  class VoltHomePlugAdapter <<Adapter>>
+  class VoltHomeSensorAdapter <<Adapter>>
+  class ThermaCoreThermostatAdapter <<Adapter>>
+  class ThermaCoreSensorAdapter <<Adapter>>
+}
+
+package "vendor" {
+  class LumaXBulbApi <<Adaptee>> {
+    +powerOn()
+    +powerOff()
+    +setLevelPercent(int)
+  }
+  class LumaXMotionApi <<Adaptee>> {
+    +arm()
+    +disarm()
+    +getBatteryByte() : int
+  }
+  class VoltHomeClient <<Adaptee>> {
+    +send(jsonCommand) : String
+    +readMeter() : long
+  }
+  class ThermaCoreUnit <<Adaptee>> {
+    +activate(boolean)
+    +setTargetCelsiusX10(int)
+    +pollTemp() : int
+  }
+  class ThermaCoreProbe <<Adaptee>> {
+    +wake()
+    +sleep()
+    +pollTemp() : int
+  }
+}
+
+SmartDevice <|-- ManagedDevice
+ManagedDevice <|.. AbstractDeviceAdapter
+AbstractDeviceAdapter <|-- LumaXLightAdapter
+AbstractDeviceAdapter <|-- LumaXMotionSensorAdapter
+AbstractDeviceAdapter <|-- AbstractVoltHomeAdapter
+AbstractDeviceAdapter <|-- ThermaCoreThermostatAdapter
+AbstractDeviceAdapter <|-- ThermaCoreSensorAdapter
+AbstractVoltHomeAdapter <|-- VoltHomeLightAdapter
+AbstractVoltHomeAdapter <|-- VoltHomePlugAdapter
+AbstractVoltHomeAdapter <|-- VoltHomeSensorAdapter
+
+LumaXLightAdapter --> LumaXBulbApi
+LumaXMotionSensorAdapter --> LumaXMotionApi
+AbstractVoltHomeAdapter --> VoltHomeClient
+ThermaCoreThermostatAdapter --> ThermaCoreUnit
+ThermaCoreSensorAdapter --> ThermaCoreProbe
+@enduml

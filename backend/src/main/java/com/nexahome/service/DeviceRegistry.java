@@ -14,19 +14,23 @@ import jakarta.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.dto.DeviceDtos.KindOffer;
+import com.nexahome.dto.DeviceDtos.StatusChangeDto;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.entity.DeviceEntity;
+import com.nexahome.entity.DeviceStatusChange;
 import com.nexahome.enums.DeviceKind;
 import com.nexahome.enums.Vendor;
 import com.nexahome.exception.NotFoundException;
 import com.nexahome.factory.DeviceSpec;
 import com.nexahome.factory.VendorDeviceFactory;
 import com.nexahome.repository.DeviceRepository;
+import com.nexahome.repository.DeviceStatusChangeRepository;
 
 @Component
 public class DeviceRegistry {
@@ -35,13 +39,15 @@ public class DeviceRegistry {
     private final Map<Vendor, VendorDeviceFactory> factories = new EnumMap<>(Vendor.class);
     private final Map<String, ManagedDevice> devices = new ConcurrentHashMap<>();
     private final DeviceRepository repository;
+    private final DeviceStatusChangeRepository statusChanges;
     private final LiveFeedPublisher feed;
     private final AlertService alerts;
 
-    public DeviceRegistry(List<VendorDeviceFactory> factoryList, DeviceRepository repository, LiveFeedPublisher feed,
-                          AlertService alerts) {
+    public DeviceRegistry(List<VendorDeviceFactory> factoryList, DeviceRepository repository,
+                          DeviceStatusChangeRepository statusChanges, LiveFeedPublisher feed, AlertService alerts) {
         factoryList.forEach(f -> factories.put(f.vendor(), f));
         this.repository = repository;
+        this.statusChanges = statusChanges;
         this.feed = feed;
         this.alerts = alerts;
     }
@@ -74,6 +80,7 @@ public class DeviceRegistry {
         DeviceEntity entity = new DeviceEntity(deviceId, homeId, vendor, kind, name, roomId);
         entity.capture(device);
         repository.save(entity);
+        recordStatus(device);
         track(device);
         feed.publishDeviceStatus(homeId, DeviceDto.from(device));
         return device;
@@ -84,6 +91,13 @@ public class DeviceRegistry {
         device.setChangeListener(null);
         devices.remove(deviceId);
         repository.deleteById(deviceId);
+        statusChanges.deleteByDeviceId(deviceId);
+    }
+
+    public List<StatusChangeDto> statusHistory(String deviceId, int limit) {
+        return statusChanges.findByDeviceIdOrderByIdDesc(deviceId, Limit.of(limit)).stream()
+                .map(StatusChangeDto::from)
+                .toList();
     }
 
     public Optional<ManagedDevice> find(String deviceId) {
@@ -127,9 +141,16 @@ public class DeviceRegistry {
         devices.put(device.getId(), device);
     }
 
+    private void recordStatus(ManagedDevice device) {
+        statusChanges.save(new DeviceStatusChange(device.getId(), device.getStatus(), device.getStatusMessage()));
+    }
+
     // called by every device when it changes: save it, push it to the frontend and check for alerts
     private void onDeviceChanged(ManagedDevice device) {
         repository.findById(device.getId()).ifPresent(entity -> {
+            if (entity.getStatus() != device.getStatus()) {
+                recordStatus(device);
+            }
             entity.capture(device);
             repository.save(entity);
         });

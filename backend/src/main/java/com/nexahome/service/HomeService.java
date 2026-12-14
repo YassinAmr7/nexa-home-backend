@@ -14,11 +14,14 @@ import com.nexahome.command.TurnOffCommand;
 import com.nexahome.command.TurnOnCommand;
 import com.nexahome.dto.DeviceDtos.AddDeviceRequest;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
+import com.nexahome.dto.DeviceDtos.StatusChangeDto;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.enums.Role;
 
 @Service
 public class HomeService {
+    private static final int MAX_HISTORY = 200;
+
     private final HouseholdService households;
     private final DeviceRegistry devices;
     private final CommandInvoker invoker;
@@ -41,6 +44,14 @@ public class HomeService {
         ManagedDevice device = devices.require(deviceId);
         households.requireMember(userId, device.getHomeId());
         return DeviceDto.from(device);
+    }
+
+    public List<StatusChangeDto> statusHistory(String userId, String deviceId, int limit) {
+        households.requireMember(userId, devices.require(deviceId).getHomeId());
+        if (limit < 1 || limit > MAX_HISTORY) {
+            throw new IllegalArgumentException("limit must be 1-" + MAX_HISTORY);
+        }
+        return devices.statusHistory(deviceId, limit);
     }
 
     public List<VendorCatalogEntry> vendorCatalog() {

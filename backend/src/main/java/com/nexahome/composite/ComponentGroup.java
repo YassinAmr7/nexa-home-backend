@@ -1,8 +1,10 @@
 package com.nexahome.composite;
 
 import com.nexahome.adapter.ManagedDevice;
+import com.nexahome.command.DeviceCommand;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** Composite: a home, floor, room or group. */
 public class ComponentGroup implements HomeComponent {
@@ -15,12 +17,17 @@ public class ComponentGroup implements HomeComponent {
 
     public String name() { return name; }
 
-    public void turnOff() { children.forEach(HomeComponent::turnOff); }
+    @Override
+    public void turnOff(Map<String, DeviceCommand> batch) {
+        children.forEach(c -> c.turnOff(batch));
+    }
 
+    @Override
     public double powerWatts() {
         return children.stream().mapToDouble(HomeComponent::powerWatts).sum();
     }
 
+    @Override
     public List<ManagedDevice> devices() {
         return children.stream().flatMap(c -> c.devices().stream()).toList();
     }
