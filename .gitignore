@@ -12,3 +12,5 @@ dist/
 
 # Local H2 database (created if the app is started from the repo root)
 data/
+
+oracleJdk-27/
