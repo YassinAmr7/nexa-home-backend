@@ -1,5 +1,6 @@
 package com.nexahome.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.validation.constraints.NotBlank;
 
@@ -10,6 +11,8 @@ public class ConditionSpec {
     private String deviceId;
     private String metric;
     private String operator;
+    // "value" is a reserved word in H2
+    @Column(name = "condition_value")
     private Double value;
     private String fromTime;
     private String toTime;
