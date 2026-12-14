@@ -1,5 +1,5 @@
 package com.nexahome.builder;
 
-public interface Condition {
+public interface ICondition {
     public boolean isMet();
 }

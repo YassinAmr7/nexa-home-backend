@@ -1,4 +1,5 @@
 package com.nexahome.builder;
 
-public class RuleAction {
+public interface RuleAction {
+    void execute();
 }
