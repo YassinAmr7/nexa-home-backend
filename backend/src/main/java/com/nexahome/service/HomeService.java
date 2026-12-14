@@ -78,6 +78,30 @@ public class HomeService {
         return act(userId, deviceId, d -> new ApplySettingsCommand(d, settings));
     }
 
+    public DeviceDto reportFault(String userId, String deviceId, String reason) {
+        ManagedDevice device = requireControl(userId, deviceId);
+        device.reportFault(reason == null || reason.isBlank() ? "reported a fault" : reason.trim());
+        return DeviceDto.from(device);
+    }
+
+    public DeviceDto goOffline(String userId, String deviceId) {
+        ManagedDevice device = requireControl(userId, deviceId);
+        device.goOffline();
+        return DeviceDto.from(device);
+    }
+
+    public DeviceDto reconnect(String userId, String deviceId) {
+        ManagedDevice device = requireControl(userId, deviceId);
+        device.reconnect();
+        return DeviceDto.from(device);
+    }
+
+    private ManagedDevice requireControl(String userId, String deviceId) {
+        ManagedDevice device = devices.require(deviceId);
+        households.requireRole(userId, device.getHomeId(), Role.OWNER, Role.MEMBER);
+        return device;
+    }
+
     private DeviceDto act(String userId, String deviceId, Function<ManagedDevice, DeviceCommand> factory) {
         ManagedDevice device = devices.require(deviceId);
         invoker.run(userId, device.getHomeId(), factory.apply(device), List.of(deviceId));

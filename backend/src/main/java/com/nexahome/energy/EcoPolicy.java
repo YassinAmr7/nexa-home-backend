@@ -29,10 +29,14 @@ public class EcoPolicy extends AbstractEnergyPolicy {
         if (device.getKind() == DeviceKind.CLIMATE) {
             return Optional.of(new ApplySettingsCommand(device, Map.of("setpoint", SETPOINT)));
         }
-        if (device.getKind() == DeviceKind.LIGHT && isOn(device)) {
+        if (device.getKind() == DeviceKind.LIGHT && isOn(device) && brightnessOf(device) > MAX_BRIGHTNESS) {
             return Optional.of(new ApplySettingsCommand(device, Map.of("brightness", MAX_BRIGHTNESS)));
         }
         return Optional.empty();
+    }
+
+    private int brightnessOf(ManagedDevice device) {
+        return device.getReadings().get("brightness") instanceof Number n ? n.intValue() : 0;
     }
 
     @Override

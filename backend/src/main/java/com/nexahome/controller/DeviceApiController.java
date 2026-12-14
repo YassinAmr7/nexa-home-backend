@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nexahome.dto.DeviceDtos.AddDeviceRequest;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
+import com.nexahome.dto.DeviceDtos.FaultRequest;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.service.HomeService;
 import com.nexahome.util.CurrentUser;
@@ -69,6 +70,22 @@ public class DeviceApiController {
     @PostMapping("/devices/{id}/off")
     public DeviceDto off(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return home.turnOff(CurrentUser.id(jwt), id);
+    }
+
+    @PostMapping("/devices/{id}/fault")
+    public DeviceDto fault(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
+                           @Valid @RequestBody(required = false) FaultRequest req) {
+        return home.reportFault(CurrentUser.id(jwt), id, req == null ? null : req.reason());
+    }
+
+    @PostMapping("/devices/{id}/offline")
+    public DeviceDto offline(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return home.goOffline(CurrentUser.id(jwt), id);
+    }
+
+    @PostMapping("/devices/{id}/reconnect")
+    public DeviceDto reconnect(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return home.reconnect(CurrentUser.id(jwt), id);
     }
 
     @DeleteMapping("/devices/{id}")

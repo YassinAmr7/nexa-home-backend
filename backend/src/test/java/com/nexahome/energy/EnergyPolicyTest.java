@@ -54,6 +54,26 @@ class EnergyPolicyTest {
     }
 
     @Test
+    void ecoNeverRaisesALightThatIsAlreadyDimmer() {
+        light.applySetting("brightness", 20);
+
+        assertThat(eco.commandFor(light)).isEmpty();
+        assertThat(((Number) light.getReadings().get("brightness")).intValue()).isEqualTo(20);
+    }
+
+    @Test
+    void awayStillSavesAfterEverythingIsSwitchedOff() {
+        double before = comfort.estimateDailyKwh(List.of(light, thermostat, fridge, tv));
+        List.of(light, thermostat, tv).forEach(ManagedDevice::turnOff);
+
+        double after = comfort.estimateDailyKwh(List.of(light, thermostat, fridge, tv));
+
+        assertThat(after).isPositive();
+        assertThat(after - away.estimateDailyKwh(List.of(light, thermostat, fridge, tv))).isPositive();
+        assertThat(before).isGreaterThanOrEqualTo(0);
+    }
+
+    @Test
     void comfortLeavesLightsAndPlugsAlone() {
         assertThat(comfort.commandFor(light)).isEmpty();
         assertThat(comfort.commandFor(tv)).isEmpty();

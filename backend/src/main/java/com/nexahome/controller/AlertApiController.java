@@ -35,4 +35,10 @@ public class AlertApiController {
                                 @PathVariable String alertId) {
         return alerts.acknowledge(CurrentUser.id(jwt), homeId, alertId);
     }
+
+    @PostMapping("/{alertId}/resolve")
+    public AlertDto resolve(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                            @PathVariable String alertId) {
+        return alerts.resolve(CurrentUser.id(jwt), homeId, alertId);
+    }
 }

@@ -33,11 +33,20 @@ public class Alert {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean escalated;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean acknowledged;
 
     private String acknowledgedBy;
+
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean resolved;
+
+    private String resolvedBy;
+
+    private Instant resolvedAt;
 
     protected Alert() {
     }
@@ -87,6 +96,18 @@ public class Alert {
         return acknowledgedBy;
     }
 
+    public boolean isResolved() {
+        return resolved;
+    }
+
+    public String getResolvedBy() {
+        return resolvedBy;
+    }
+
+    public Instant getResolvedAt() {
+        return resolvedAt;
+    }
+
     public void escalate() {
         this.escalated = true;
     }
@@ -94,5 +115,14 @@ public class Alert {
     public void acknowledge(String userId) {
         this.acknowledged = true;
         this.acknowledgedBy = userId;
+    }
+
+    public void resolve(String userId) {
+        if (!acknowledged) {
+            acknowledge(userId);
+        }
+        this.resolved = true;
+        this.resolvedBy = userId;
+        this.resolvedAt = Instant.now();
     }
 }

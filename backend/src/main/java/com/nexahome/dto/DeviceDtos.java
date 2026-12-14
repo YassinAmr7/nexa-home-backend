@@ -44,6 +44,9 @@ public final class DeviceDtos {
             Map<String, String> params) {
     }
 
+    public record FaultRequest(@Size(max = 120) String reason) {
+    }
+
     public record KindOffer(DeviceKind kind, boolean offered) {
     }
 

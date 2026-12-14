@@ -1,5 +1,6 @@
 package com.nexahome.dto;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
@@ -22,5 +23,8 @@ public final class EnergyDtos {
     }
 
     public record TopConsumersDto(double totalWatts, List<ConsumerDto> consumers) {
+    }
+
+    public record DailyKwhDto(LocalDate date, double kwh, double costEgp) {
     }
 }

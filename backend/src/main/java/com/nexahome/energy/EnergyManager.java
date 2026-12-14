@@ -58,7 +58,6 @@ public class EnergyManager {
         if (policy == null) {
             throw new IllegalArgumentException("Unknown policy '" + name + "', use one of " + availablePolicies());
         }
-        activePolicies.put(homeId, policy);
         apply(userId, homeId, policy);
         return policy;
     }
@@ -87,15 +86,14 @@ public class EnergyManager {
     private void apply(String userId, String homeId, EnergyPolicy policy) {
         List<DeviceCommand> commands = new ArrayList<>();
         List<String> deviceIds = new ArrayList<>();
+        commands.add(new SwitchPolicyCommand(activePolicies, homeId, policy));
         for (ManagedDevice device : homeDevices(homeId)) {
             policy.commandFor(device).ifPresent(command -> {
                 commands.add(command);
                 deviceIds.add(device.getId());
             });
         }
-        if (!commands.isEmpty()) {
-            invoker.run(userId, homeId, new MacroCommand(policy.getName() + " policy", commands), deviceIds);
-        }
+        invoker.run(userId, homeId, new MacroCommand(policy.getName() + " policy", commands), deviceIds);
     }
 
     private PolicyEstimate estimate(EnergyPolicy policy, List<ManagedDevice> devices, double baselineKwh) {
