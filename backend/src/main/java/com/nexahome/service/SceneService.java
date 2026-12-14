@@ -1,12 +1,12 @@
 package com.nexahome.service;
 
+import com.nexahome.composite.HomeComponent;
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.command.*;
 import com.nexahome.composite.ComponentGroup;
 import com.nexahome.dto.SceneDtos.*;
 import com.nexahome.entity.Scene;
 import com.nexahome.entity.SceneStep;
-import com.nexahome.enums.DeviceKind;
 import com.nexahome.enums.DeviceStatus;
 import com.nexahome.enums.Role;
 import com.nexahome.exception.NotFoundException;
@@ -37,10 +37,7 @@ public class SceneService {
     /** Good Night: all lights and air conditioners off. */
     public void goodNight(String userId, String homeId) {
         households.requireMember(userId, homeId);
-        List<ManagedDevice> targets = tree.build(homeId).get(homeId).devices().stream()
-                .filter(d -> d.getKind() == DeviceKind.LIGHT || d.getKind() == DeviceKind.CLIMATE)
-                .toList();
-        turnOff(userId, homeId, "Good Night", targets);
+        turnOff(userId, homeId, "Good Night", tree.build(homeId).get(homeId));
     }
 
     /** areaId is a group, room, floor or home id. */
@@ -48,7 +45,7 @@ public class SceneService {
         households.requireMember(userId, homeId);
         ComponentGroup area = tree.build(homeId).get(areaId);
         if (area == null) throw new NotFoundException("Area", areaId);
-        turnOff(userId, homeId, "Turn off " + area.name(), area.devices());
+        turnOff(userId, homeId, "Turn off " + area.name(), area);
     }
 
     public List<SceneDto> list(String userId, String homeId) {
@@ -59,7 +56,37 @@ public class SceneService {
 
     public SceneDto create(String userId, String homeId, SceneRequest req) {
         households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
-        List<SceneStep> steps = req.steps().stream().map(s -> {
+        List<SceneStep> steps = toSteps(homeId, req);
+        Scene scene = scenes.save(new Scene(UUID.randomUUID().toString(), homeId, req.name(), steps));
+        return new SceneDto(scene.getId(), scene.getName(), steps.size());
+    }
+
+    public SceneDto update(String userId, String homeId, String sceneId, SceneRequest req) {
+        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
+        Scene scene = find(homeId, sceneId);
+        List<SceneStep> steps = toSteps(homeId, req);
+        scene.update(req.name(), steps);
+        scenes.save(scene);
+        return new SceneDto(sceneId, req.name(), steps.size());
+    }
+
+    public void delete(String userId, String homeId, String sceneId) {
+        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
+        scenes.delete(find(homeId, sceneId));
+    }
+
+    public List<CommandInvoker.HistoryItem> history(String userId, String homeId) {
+        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
+        return invoker.history(homeId);
+    }
+
+    private Scene find(String homeId, String sceneId) {
+        return scenes.findById(sceneId).filter(s -> s.getHomeId().equals(homeId))
+                .orElseThrow(() -> new NotFoundException("Scene", sceneId));
+    }
+
+    private List<SceneStep> toSteps(String homeId, SceneRequest req) {
+        return req.steps().stream().map(s -> {
             if (!homeId.equals(devices.require(s.deviceId()).getHomeId())) {
                 throw new IllegalArgumentException("Device is not in this home: " + s.deviceId());
             }
@@ -68,14 +95,11 @@ public class SceneService {
             }
             return new SceneStep(s.deviceId(), s.action(), s.settingKey(), s.settingValue());
         }).toList();
-        Scene scene = scenes.save(new Scene(UUID.randomUUID().toString(), homeId, req.name(), steps));
-        return new SceneDto(scene.getId(), scene.getName(), steps.size());
     }
 
     public void run(String userId, String homeId, String sceneId) {
         households.requireMember(userId, homeId);
-        Scene scene = scenes.findById(sceneId).filter(s -> s.getHomeId().equals(homeId))
-                .orElseThrow(() -> new NotFoundException("Scene", sceneId));
+        Scene scene = find(homeId, sceneId);
         Map<String, ManagedDevice> current = new java.util.HashMap<>();
         devices.listByHome(homeId).forEach(d -> current.put(d.getId(), d));
 
@@ -100,11 +124,10 @@ public class SceneService {
         return invoker.undo(userId, homeId);
     }
 
-    private void turnOff(String userId, String homeId, String name, List<ManagedDevice> found) {
-        List<ManagedDevice> targets = found.stream()
-                .filter(d -> d.getStatus() != DeviceStatus.OFFLINE).toList();
-        List<DeviceCommand> commands = targets.stream().<DeviceCommand>map(TurnOffCommand::new).toList();
-        invoker.run(userId, homeId, new MacroCommand(name, commands),
-                targets.stream().map(ManagedDevice::getId).toList());
+    private void turnOff(String userId, String homeId, String name, HomeComponent area) {
+        Map<String, DeviceCommand> batch = new java.util.LinkedHashMap<>();
+        area.turnOff(batch); // Composite: each leaf decides whether it takes part
+        if (batch.isEmpty()) return;
+        invoker.run(userId, homeId, new MacroCommand(name, List.copyOf(batch.values())), batch.keySet());
     }
 }

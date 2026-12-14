@@ -25,7 +25,12 @@ public class ApplySettingsCommand implements DeviceCommand {
         settings.keySet().forEach(key -> {
             if (readings.containsKey(key)) oldValues.put(key, readings.get(key));
         });
-        settings.forEach(device::applySetting);
+        try {
+            settings.forEach(device::applySetting);
+        } catch (RuntimeException e) {
+            undo(); // put back anything already changed
+            throw e;
+        }
     }
 
     @Override

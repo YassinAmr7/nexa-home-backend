@@ -1,5 +1,8 @@
 package com.nexahome.service;
 
+import java.util.Map;
+import com.nexahome.composite.ComponentGroup;
+import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.dto.TopologyDtos.*;
 import com.nexahome.entity.DeviceGroup;
@@ -21,9 +24,12 @@ public class TopologyService {
     private final FloorRepository floors;
     private final RoomRepository rooms;
     private final DeviceGroupRepository groups;
+    private final HomeTreeBuilder tree;
 
     public TopologyService(HouseholdService households, DeviceRegistry devices, FloorRepository floors,
-                           RoomRepository rooms, DeviceGroupRepository groups) {
+                           RoomRepository rooms, DeviceGroupRepository groups,
+                           HomeTreeBuilder tree) {
+        this.tree = tree;
         this.households = households;
         this.devices = devices;
         this.floors = floors;
@@ -33,19 +39,34 @@ public class TopologyService {
 
     public List<FloorDto> list(String userId, String homeId) {
         households.requireMember(userId, homeId);
+        Map<String, ComponentGroup> nodes = tree.build(homeId);
         return floors.findByHomeId(homeId).stream().map(f -> new FloorDto(f.getId(), f.getName(),
+                nodes.get(f.getId()).powerWatts(),
                 rooms.findByFloorId(f.getId()).stream().map(r -> new RoomDto(r.getId(), r.getName(),
-                        groups.findByRoomId(r.getId()).stream()
-                                .map(g -> new GroupDto(g.getId(), g.getName(), g.getDeviceIds()))
-                                .toList()))
+                        nodes.get(r.getId()).powerWatts(),
+                        nodes.get(r.getId()).devices().stream().map(DeviceDto::from).toList(),
+                        groups.findByRoomId(r.getId()).stream().map(this::toDto).toList()))
                         .toList()))
                 .toList();
+    }
+
+    public void removeFromGroup(String userId, String homeId, String groupId, String deviceId) {
+        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
+        DeviceGroup group = groups.findById(groupId)
+                .orElseThrow(() -> new NotFoundException("Group", groupId));
+        requireRoom(homeId, group.getRoomId());
+        if (!group.removeDevice(deviceId)) throw new NotFoundException("Device in group", deviceId);
+        groups.save(group);
+    }
+
+    private GroupDto toDto(DeviceGroup g) {
+        return new GroupDto(g.getId(), g.getName(), g.getParentId(), g.getDeviceIds());
     }
 
     public FloorDto addFloor(String userId, String homeId, String name) {
         households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
         Floor floor = floors.save(new Floor(UUID.randomUUID().toString(), homeId, name));
-        return new FloorDto(floor.getId(), floor.getName(), List.of());
+        return new FloorDto(floor.getId(), floor.getName(), 0, List.of());
     }
 
     public RoomDto addRoom(String userId, String homeId, String floorId, String name) {
@@ -54,12 +75,16 @@ public class TopologyService {
             throw new NotFoundException("Floor", floorId);
         }
         Room room = rooms.save(new Room(UUID.randomUUID().toString(), floorId, name));
-        return new RoomDto(room.getId(), room.getName(), List.of());
+        return new RoomDto(room.getId(), room.getName(), 0, List.of(), List.of());
     }
 
     public GroupDto addGroup(String userId, String homeId, String roomId, GroupRequest req) {
         households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
         requireRoom(homeId, roomId);
+        String parentId = req.parentGroupId();
+        if (parentId != null && groups.findByRoomId(roomId).stream().noneMatch(g -> g.getId().equals(parentId))) {
+            throw new NotFoundException("Group", parentId);
+        }
         for (String deviceId : req.deviceIds()) {
             ManagedDevice device = devices.require(deviceId);
             boolean grouped = groups.findByRoomId(roomId).stream().anyMatch(g -> g.getDeviceIds().contains(deviceId));
@@ -68,8 +93,8 @@ public class TopologyService {
             }
         }
         DeviceGroup group = groups.save(
-                new DeviceGroup(UUID.randomUUID().toString(), roomId, req.name(), req.deviceIds()));
-        return new GroupDto(group.getId(), group.getName(), group.getDeviceIds());
+                new DeviceGroup(UUID.randomUUID().toString(), roomId, req.name(), req.deviceIds(), parentId));
+        return toDto(group);
     }
 
     public void requireRoom(String homeId, String roomId) {

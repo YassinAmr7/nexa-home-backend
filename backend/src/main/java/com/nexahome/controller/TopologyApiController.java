@@ -1,5 +1,6 @@
 package com.nexahome.controller;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.nexahome.dto.TopologyDtos.*;
 import com.nexahome.service.TopologyService;
 import com.nexahome.util.CurrentUser;
@@ -37,5 +38,11 @@ public class TopologyApiController {
     public GroupDto addGroup(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
                              @PathVariable String roomId, @Valid @RequestBody GroupRequest req) {
         return topology.addGroup(CurrentUser.id(jwt), homeId, roomId, req);
+    }
+
+    @DeleteMapping("/groups/{groupId}/devices/{deviceId}")
+    public void removeFromGroup(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                                @PathVariable String groupId, @PathVariable String deviceId) {
+        topology.removeFromGroup(CurrentUser.id(jwt), homeId, groupId, deviceId);
     }
 }

@@ -23,6 +23,12 @@ public class Scene {
         this.steps = new ArrayList<>(steps);
     }
 
+    public void update(String name, List<SceneStep> steps) {
+        this.name = name;
+        this.steps.clear();
+        this.steps.addAll(steps);
+    }
+
     public String getId() { return id; }
     public String getHomeId() { return homeId; }
     public String getName() { return name; }
