@@ -15,11 +15,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nexahome.dto.DeviceDtos.AddDeviceRequest;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
+import com.nexahome.dto.DeviceDtos.StatusChangeDto;
 import com.nexahome.dto.DeviceDtos.VendorCatalogEntry;
 import com.nexahome.service.HomeService;
 import com.nexahome.util.CurrentUser;
@@ -53,6 +55,12 @@ public class DeviceApiController {
     @GetMapping("/devices/{id}")
     public DeviceDto get(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return home.getDevice(CurrentUser.id(jwt), id);
+    }
+
+    @GetMapping("/devices/{id}/history")
+    public List<StatusChangeDto> history(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
+                                         @RequestParam(defaultValue = "50") int limit) {
+        return home.statusHistory(CurrentUser.id(jwt), id, limit);
     }
 
     @PatchMapping("/devices/{id}/settings")

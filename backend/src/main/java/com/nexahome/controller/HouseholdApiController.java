@@ -25,6 +25,8 @@ import com.nexahome.dto.HouseholdDtos.HouseholdDetail;
 import com.nexahome.dto.HouseholdDtos.HouseholdSummary;
 import com.nexahome.dto.HouseholdDtos.InviteMemberRequest;
 import com.nexahome.dto.HouseholdDtos.MemberDto;
+import com.nexahome.dto.HouseholdDtos.RenameHouseholdRequest;
+import com.nexahome.service.HouseholdRemovalService;
 import com.nexahome.service.HouseholdService;
 import com.nexahome.util.CurrentUser;
 
@@ -32,9 +34,11 @@ import com.nexahome.util.CurrentUser;
 @RequestMapping("/api/v1/households")
 public class HouseholdApiController {
     private final HouseholdService householdService;
+    private final HouseholdRemovalService removalService;
 
-    public HouseholdApiController(HouseholdService householdService) {
+    public HouseholdApiController(HouseholdService householdService, HouseholdRemovalService removalService) {
         this.householdService = householdService;
+        this.removalService = removalService;
     }
 
     @GetMapping
@@ -51,6 +55,18 @@ public class HouseholdApiController {
     @GetMapping("/{id}")
     public HouseholdDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return householdService.get(CurrentUser.id(jwt), id);
+    }
+
+    @PatchMapping("/{id}")
+    public HouseholdSummary rename(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
+                                   @Valid @RequestBody RenameHouseholdRequest req) {
+        return householdService.rename(CurrentUser.id(jwt), id, req.name());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        removalService.delete(CurrentUser.id(jwt), id);
     }
 
     @PostMapping("/{id}/members")

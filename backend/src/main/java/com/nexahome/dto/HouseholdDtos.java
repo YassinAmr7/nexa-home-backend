@@ -21,6 +21,9 @@ public final class HouseholdDtos {
     public record CreateHouseholdRequest(@NotBlank @Size(max = 80) String name) {
     }
 
+    public record RenameHouseholdRequest(@NotBlank @Size(max = 80) String name) {
+    }
+
     public record HouseholdSummary(String id, String name, Role myRole, long memberCount) {
     }
 

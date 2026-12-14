@@ -1,0 +1,55 @@
+@startuml m2-accounts
+!pragma layout smetana
+title Accounts and devices - entities
+skinparam classAttributeIconSize 0
+hide empty members
+hide methods
+
+class User {
+  id
+  name
+  email
+  passwordHash
+}
+class Household {
+  id
+  name
+}
+class Membership {
+  id
+  role
+}
+enum Role {
+  OWNER
+  MEMBER
+  GUEST
+}
+class GuestPermission {
+  roomIds
+  deviceIds
+  days
+  windowStart
+  windowEnd
+}
+class DeviceEntity {
+  id
+  vendor
+  kind
+  name
+  roomId
+  status
+  settings
+}
+class DeviceStatusChange {
+  status
+  message
+  changedAt
+}
+
+User "1" -- "*" Membership
+Household "1" -- "*" Membership
+Membership --> Role
+Membership "1" *-- "0..1" GuestPermission : guests only
+Household "1" -- "*" DeviceEntity : householdId
+DeviceEntity "1" -- "*" DeviceStatusChange : deviceId
+@enduml

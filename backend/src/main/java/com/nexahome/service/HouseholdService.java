@@ -74,6 +74,16 @@ public class HouseholdService {
         return new HouseholdSummary(household.getId(), household.getName(), Role.OWNER, 1);
     }
 
+    @Transactional
+    public HouseholdSummary rename(String userId, String householdId, String name) {
+        requireRole(userId, householdId, Role.OWNER);
+        Household household = households.findById(householdId)
+                .orElseThrow(() -> new NotFoundException("Household", householdId));
+        household.rename(name.trim());
+        return new HouseholdSummary(householdId, household.getName(), Role.OWNER,
+                memberships.countByHouseholdId(householdId));
+    }
+
     @Transactional(readOnly = true)
     public List<HouseholdSummary> listForUser(String userId) {
         return memberships.findByUserId(userId).stream()
