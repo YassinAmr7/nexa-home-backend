@@ -46,10 +46,8 @@ public class RuleEngine implements SensorObserver {
         addRule(rule);
     }
 
-    /** Called after a rule has fired. */
     public void setRunListener(Consumer<RuleRun> listener) { this.runListener = Objects.requireNonNull(listener); }
 
-    /** Runs the rules scheduled for this minute. */
     public void onTime(LocalDateTime now) {
         for (Rule rule : rules) {
             run(rule, rule.getTrigger().matchesTime(now), "scheduled for " + rule.getTrigger().getTime());
@@ -61,7 +59,6 @@ public class RuleEngine implements SensorObserver {
         deviceEvents.add(new StatusEvent(homeId, deviceId, deviceName, status));
     }
 
-    /** Runs the rules for the device changes since the last call. */
     public void processDeviceEvents() {
         for (int i = deviceEvents.size(); i > 0; i--) {
             StatusEvent event = deviceEvents.poll();

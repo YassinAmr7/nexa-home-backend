@@ -40,7 +40,6 @@ public class ThresholdAlertObserver implements SensorObserver {
         }
     }
 
-    // one alert when a value crosses its limit, not one per reading while it stays there
     private void check(SensorReading reading, boolean breached, AlertSeverity severity, String text) {
         String key = reading.deviceId() + ":" + reading.metric();
         if (!breached) {

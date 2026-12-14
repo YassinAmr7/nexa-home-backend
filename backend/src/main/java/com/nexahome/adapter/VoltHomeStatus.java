@@ -3,7 +3,6 @@ package com.nexahome.adapter;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Parses the JSON replies from VoltHomeClient
 record VoltHomeStatus(boolean ok, String error, boolean relayOn, double dim, double tempC, double humidity) {
     private static final Pattern OK = Pattern.compile("\"ok\"\\s*:\\s*(true|false)");
     private static final Pattern ERROR = Pattern.compile("\"error\"\\s*:\\s*\"([^\"]*)\"");

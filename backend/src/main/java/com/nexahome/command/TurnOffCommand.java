@@ -3,7 +3,6 @@ package com.nexahome.command;
 import com.nexahome.adapter.ManagedDevice;
 import com.nexahome.enums.DeviceStatus;
 
-/** Turns one device off and remembers whether it was on. */
 public class TurnOffCommand implements DeviceCommand {
     private final ManagedDevice device;
     private boolean wasOn;

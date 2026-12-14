@@ -14,7 +14,6 @@ import com.nexahome.exception.UnsupportedDeviceException;
 import com.nexahome.vendor.LumaXBulbApi;
 import com.nexahome.vendor.LumaXMotionApi;
 
-// LumaX makes lights and motion sensors only
 @Component
 public class LumaXFactory implements VendorDeviceFactory {
     @Override

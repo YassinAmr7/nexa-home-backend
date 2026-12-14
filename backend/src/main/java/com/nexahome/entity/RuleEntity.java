@@ -22,7 +22,7 @@ public class RuleEntity {
     @Enumerated(EnumType.STRING)
     private DeviceStatus triggerStatus;
     private String triggerTime;
-    private String triggerDays; // comma separated
+    private String triggerDays;
 
     @ElementCollection(fetch = FetchType.EAGER)
     private List<ActionSpec> actions = new ArrayList<>();

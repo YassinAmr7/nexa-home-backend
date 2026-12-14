@@ -14,7 +14,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
-/** Builds the Composite tree: home, floors, rooms, groups, devices. */
 @Service
 public class HomeTreeBuilder {
     private final FloorRepository floors;
@@ -30,7 +29,6 @@ public class HomeTreeBuilder {
         this.devices = devices;
     }
 
-    /** Every group in the home by id; the home itself is under homeId. */
     public Map<String, ComponentGroup> build(String homeId) {
         Map<String, ComponentGroup> nodes = new HashMap<>();
         Map<String, ComponentGroup> groupOfDevice = new HashMap<>();
@@ -51,7 +49,6 @@ public class HomeTreeBuilder {
                     nodes.put(group.getId(), groupNode);
                     group.getDeviceIds().forEach(id -> groupOfDevice.put(id, groupNode));
                 }
-                // attach after all nodes exist, so a child can be read before its parent
                 for (DeviceGroup group : roomGroups) {
                     ComponentGroup parent = group.getParentId() == null ? roomNode : nodes.get(group.getParentId());
                     parent.add(nodes.get(group.getId()));

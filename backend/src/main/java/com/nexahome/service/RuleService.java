@@ -54,8 +54,6 @@ public class RuleService {
         this.households = households;
     }
 
-    // Load persisted rules after all singleton services (especially DeviceRegistry) are initialized,
-    // and before CommandLineRunner seeders execute.
     @EventListener(ApplicationStartedEvent.class)
     public void loadSavedRules() {
         for (RuleEntity entity : repository.findAll()) {
@@ -81,7 +79,6 @@ public class RuleService {
         }
     }
 
-    // Create Rule: OWNER and MEMBER only
     @Transactional
     public RuleResponse create(
             String userId,
@@ -111,7 +108,6 @@ public class RuleService {
         return toResponse(e);
     }
 
-    // List Rules: all household members, including GUEST
     @Transactional(readOnly = true)
     public List<RuleResponse> list(
             String userId,
@@ -125,7 +121,6 @@ public class RuleService {
                 .toList();
     }
 
-    // Update Rule: OWNER and MEMBER only
     @Transactional
     public RuleResponse update(
             String userId,
@@ -145,7 +140,6 @@ public class RuleService {
         return toResponse(e);
     }
 
-    // Enable / Disable Rule: OWNER and MEMBER only
     @Transactional
     public RuleResponse setEnabled(
             String userId,
@@ -163,7 +157,6 @@ public class RuleService {
         return toResponse(e);
     }
 
-    // Delete Rule: OWNER and MEMBER only
     @Transactional
     public void delete(
             String userId,
@@ -175,7 +168,6 @@ public class RuleService {
         updateEngineAfterCommit(() -> engine.removeRule(ruleId));
     }
 
-    // Used by update, setEnabled and delete
     private RuleEntity find(
             String userId,
             String ruleId) {

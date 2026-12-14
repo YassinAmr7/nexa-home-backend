@@ -14,7 +14,7 @@ import java.util.List;
 import static com.nexahome.seed.SeedIds.*;
 
 @Component
-@Order(3) // after devices and rooms
+@Order(3)
 @ConditionalOnProperty(name = "nexa.seed.enabled", havingValue = "true")
 public class SceneSeeder implements CommandLineRunner {
     private final SceneRepository scenes;

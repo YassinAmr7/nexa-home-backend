@@ -51,7 +51,6 @@ public class NotificationService {
         return NotificationDto.from(notifications.save(notification));
     }
 
-    // a user who already has a notification for this alert does not get a second one
     private void send(Alert alert, List<Membership> recipients) {
         for (Membership member : recipients) {
             String userId = member.getUser().getId();

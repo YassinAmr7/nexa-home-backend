@@ -13,7 +13,6 @@ public record DeviceLeaf(ManagedDevice device) implements HomeComponent {
     public String name() { return device.getName(); }
 
     public void turnOff(Map<String, DeviceCommand> batch) {
-        // Sensors and plugs (the fridge) stay on; offline devices cannot be reached
         boolean switchable = device.getKind() == DeviceKind.LIGHT || device.getKind() == DeviceKind.CLIMATE;
         if (switchable && device.getStatus() != DeviceStatus.OFFLINE) {
             batch.put(device.getId(), new TurnOffCommand(device));

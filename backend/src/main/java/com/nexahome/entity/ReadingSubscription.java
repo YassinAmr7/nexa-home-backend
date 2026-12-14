@@ -22,7 +22,7 @@ public class ReadingSubscription {
     @Column(nullable = false)
     private String deviceId;
 
-    private String metric; // null = every metric of the device
+    private String metric;
 
     protected ReadingSubscription() {
     }

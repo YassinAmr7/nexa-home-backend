@@ -4,7 +4,6 @@ import java.util.Map;
 
 import com.nexahome.enums.DeviceStatus;
 
-// Extra hooks used by the registry, the simulator and device status handling
 public interface ManagedDevice extends SmartDevice {
     String getHomeId();
 

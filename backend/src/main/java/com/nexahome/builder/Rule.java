@@ -41,12 +41,10 @@ public class Rule {
         }
     }
 
-    /** Atomically checks the trigger/conditions/cooldown and executes at most once per cooldown window. */
     public boolean tryFire(SensorReading reading) {
         return tryRun(trigger.match(reading), "sensor reading").isPresent();
     }
 
-    /** Runs the actions if the trigger matched and the rule is allowed to fire now. */
     public synchronized Optional<RuleRun> tryRun(boolean triggered, String cause) {
         Instant now = Instant.now();
         if (!canFire(triggered, now)) return Optional.empty();
@@ -71,7 +69,6 @@ public class Rule {
         return conditions.stream().allMatch(ICondition::isMet);
     }
 
-    /** Kept for callers that explicitly need to execute actions; engine should use tryFire(). */
     public synchronized void fire() {
         lastFired = Instant.now();
         for (RuleAction action : actions) {

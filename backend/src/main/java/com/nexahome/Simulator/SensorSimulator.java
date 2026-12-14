@@ -44,7 +44,6 @@ public class SensorSimulator {
 
         for (ManagedDevice d : devices.all()) {
 
-            // Power Readings
             if (d.getKind() != DeviceKind.SENSOR && d.getStatus() != DeviceStatus.OFFLINE) {
                 publish(d, "powerW", d.getCurrentPowerWatts(), "W");
             }
@@ -53,7 +52,6 @@ public class SensorSimulator {
                 continue;
             }
 
-            // Temperature Simulation
             if (d.getReadings().containsKey("temperature")) {
 
                 double t = temps.merge(
@@ -81,7 +79,6 @@ public class SensorSimulator {
                 ));
             }
 
-            // Motion Simulation
             if (d.getReadings().containsKey("motion")) {
 
                 boolean motionDetected =
@@ -105,7 +102,6 @@ public class SensorSimulator {
         }
     }
 
-    // Sets a value by hand, so a demo does not have to wait for the random one
     public void force(ManagedDevice d, String metric, double value) {
         if (!UNITS.containsKey(metric)) {
             throw new IllegalArgumentException("metric must be one of " + UNITS.keySet().stream().sorted().toList());

@@ -103,7 +103,6 @@ public class AlertService {
         return saved;
     }
 
-    // critical alerts that nobody has acknowledged for too long go to every member of the home
     @Transactional
     public int escalateOverdue(Instant now) {
         List<Alert> overdue = alerts.findBySeverityAndEscalatedFalseAndAcknowledgedFalseAndResolvedFalseAndCreatedAtBefore(
@@ -117,7 +116,6 @@ public class AlertService {
         return overdue.size();
     }
 
-    // the device is working again, so the problems raised for it are over
     private void resolveForDevice(String deviceId) {
         for (Alert alert : alerts.findByDeviceIdAndResolvedFalse(deviceId)) {
             alert.resolve(SYSTEM);

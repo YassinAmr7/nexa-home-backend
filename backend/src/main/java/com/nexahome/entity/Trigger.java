@@ -41,7 +41,6 @@ public class Trigger {
         this.days = days;
     }
 
-    // no days = every day
     public static Trigger atTime(LocalTime time, Set<DayOfWeek> days) {
         LocalTime minute = Objects.requireNonNull(time, "Trigger time is required").truncatedTo(ChronoUnit.MINUTES);
         return new Trigger(TriggerType.TIME, null, null, 0, null, null, minute,

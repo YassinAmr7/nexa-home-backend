@@ -11,7 +11,7 @@ public class Floor {
     private String homeId;
     private String name;
 
-    protected Floor() { } // required by JPA
+    protected Floor() { }
 
     public Floor(String id, String homeId, String name) {
         this.id = id;

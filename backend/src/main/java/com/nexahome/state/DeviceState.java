@@ -6,7 +6,6 @@ import com.nexahome.enums.DeviceStatus;
 public interface DeviceState {
     DeviceStatus status();
 
-    // can the device be reached? (offline devices have no readings and draw no power)
     boolean isReachable();
 
     void turnOn(DeviceContext ctx);
@@ -27,12 +26,10 @@ public interface DeviceState {
         ctx.transitionTo(forPower(ctx.isPoweredOn()), "");
     }
 
-    // the state a reachable, healthy device is in
     static DeviceState forPower(boolean on) {
         return on ? OnlineState.INSTANCE : OffState.INSTANCE;
     }
 
-    // used when loading a saved device
     static DeviceState forStatus(DeviceStatus status, boolean poweredOn) {
         return switch (status) {
             case FAULT -> FaultState.INSTANCE;

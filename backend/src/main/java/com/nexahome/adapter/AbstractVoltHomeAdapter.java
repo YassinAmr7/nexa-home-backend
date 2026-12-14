@@ -7,7 +7,6 @@ import com.nexahome.enums.Vendor;
 import com.nexahome.factory.DeviceSpec;
 import com.nexahome.vendor.VoltHomeClient;
 
-// Shared code for VoltHome devices (JSON commands, mW -> W)
 abstract class AbstractVoltHomeAdapter extends AbstractDeviceAdapter {
     protected final VoltHomeClient client;
 

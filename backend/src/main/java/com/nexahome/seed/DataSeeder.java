@@ -101,7 +101,6 @@ public class DataSeeder implements CommandLineRunner {
         devices.require(KITCHEN_FRIDGE_PLUG).turnOn();
         devices.require(KITCHEN_LIGHT).turnOn();
         devices.require(BEDROOM_LAMP).turnOn();
-        // bedroom AC starts broken for the fault/alert demo
         devices.require(BEDROOM_AC).reportFault("compressor not responding");
 
         Membership cleanerMembership = new Membership(cleaner, home, Role.GUEST);
@@ -112,7 +111,6 @@ public class DataSeeder implements CommandLineRunner {
         cleanerMembership.setGuestPermission(permission);
         memberships.save(cleanerMembership);
 
-        // demo rule: cool the living room when it gets hot
         ruleService.create(USER_OMAR, HOME, new RuleRequest(
                 "Cool the living room",
                 new TriggerBody(LIVING_TEMP_SENSOR, "temperature", "GREATER_THAN", 26.0),

@@ -3,7 +3,6 @@ package com.nexahome.state;
 import com.nexahome.enums.DeviceStatus;
 import com.nexahome.exception.DeviceUnavailableException;
 
-// a broken device ignores turn on and settings but can still be turned off
 public final class FaultState implements DeviceState {
     public static final FaultState INSTANCE = new FaultState();
 

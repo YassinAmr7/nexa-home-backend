@@ -48,7 +48,6 @@ class RuleApiTest extends ApiTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false));
 
-        // same as restarting the app: forget the rule, then load it from the database
         engine.removeRule(id);
         ruleService.loadSavedRules();
         assertThat(engine.getRules()).anySatisfy(rule -> {

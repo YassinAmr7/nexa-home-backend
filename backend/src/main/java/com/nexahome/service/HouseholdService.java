@@ -53,7 +53,6 @@ public class HouseholdService {
         return role;
     }
 
-    // used by the DeviceControlProxy
     @Transactional(readOnly = true)
     public Optional<AccessProfile> findAccessProfile(String userId, String householdId) {
         return memberships.findByUserIdAndHouseholdId(userId, householdId).map(m -> {
@@ -168,7 +167,6 @@ public class HouseholdService {
                 .orElseThrow(() -> new ForbiddenException("You are not a member of this household"));
     }
 
-    // a household must always keep at least one owner
     private void guardLastOwner(Membership target, Role newRole) {
         boolean losingOwner = target.getRole() == Role.OWNER && newRole != Role.OWNER;
         if (losingOwner && memberships.countByHouseholdIdAndRole(target.getHousehold().getId(), Role.OWNER) <= 1) {

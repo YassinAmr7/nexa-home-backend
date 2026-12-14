@@ -19,7 +19,6 @@ import com.nexahome.repository.HouseholdRepository;
 import com.nexahome.service.HomeTreeBuilder;
 import com.nexahome.service.HouseholdService;
 
-// Adds up what each home consumes, one total per day
 @Service
 public class EnergyHistory {
     private static final int MAX_DAYS = 90;
@@ -51,14 +50,12 @@ public class EnergyHistory {
         }
     }
 
-    // watts drawn for the given number of seconds, added to that day's total
     public synchronized void record(String homeId, LocalDate day, double watts, long seconds) {
         DailyEnergy total = days.findByHomeIdAndDay(homeId, day).orElseGet(() -> new DailyEnergy(homeId, day));
         total.add(watts * seconds / 3_600_000.0);
         days.save(total);
     }
 
-    // the last N days up to today, oldest first, with 0 for days without data
     public List<DailyKwhDto> lastDays(String userId, String homeId, int count) {
         households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
         if (count < 1 || count > MAX_DAYS) {

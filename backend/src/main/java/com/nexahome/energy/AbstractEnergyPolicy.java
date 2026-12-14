@@ -10,7 +10,6 @@ import com.nexahome.enums.DeviceStatus;
 public abstract class AbstractEnergyPolicy implements EnergyPolicy {
     private static final double AIR_CONDITIONER_WATTS = 1100;
 
-    // faulty and offline devices cannot take commands
     protected boolean isUsable(ManagedDevice device) {
         return device.getStatus() == DeviceStatus.ONLINE || device.getStatus() == DeviceStatus.OFF;
     }
@@ -19,7 +18,6 @@ public abstract class AbstractEnergyPolicy implements EnergyPolicy {
         return device.getStatus() == DeviceStatus.ONLINE;
     }
 
-    // kWh per day for the devices of one kind, running hoursPerDay at a share of their rated load.
     // Rated watts are used (not the current draw) so the estimate does not depend on what is switched on now
     protected double kwh(Collection<ManagedDevice> devices, DeviceKind kind, double hoursPerDay, double loadShare) {
         double watts = devices.stream()

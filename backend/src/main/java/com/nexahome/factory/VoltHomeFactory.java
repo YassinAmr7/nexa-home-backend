@@ -14,7 +14,6 @@ import com.nexahome.enums.Vendor;
 import com.nexahome.exception.UnsupportedDeviceException;
 import com.nexahome.vendor.VoltHomeClient;
 
-// VoltHome makes lights, plugs and sensors (no climate)
 @Component
 public class VoltHomeFactory implements VendorDeviceFactory {
     @Override

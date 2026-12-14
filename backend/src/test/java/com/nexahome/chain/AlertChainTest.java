@@ -31,7 +31,6 @@ class AlertChainTest {
     @Autowired DeviceRegistry devices;
     @Autowired NotificationService notifications;
 
-    // the seeded bedroom AC starts in a fault, so every test starts from a healthy one
     @BeforeEach
     void repairBedroomAc() {
         devices.require(BEDROOM_AC).reconnect();

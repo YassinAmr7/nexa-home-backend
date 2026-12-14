@@ -33,7 +33,6 @@ public final class OnlineState implements DeviceState {
     @Override
     public void applySetting(DeviceContext ctx, String key, Object value) {
         ctx.applyVendorSetting(key, value);
-        // some settings switch the device on or off (e.g. brightness 0)
         ctx.transitionTo(DeviceState.forPower(ctx.isPoweredOn()), "");
     }
 }

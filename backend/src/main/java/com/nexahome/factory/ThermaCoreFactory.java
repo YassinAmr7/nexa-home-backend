@@ -14,7 +14,6 @@ import com.nexahome.exception.UnsupportedDeviceException;
 import com.nexahome.vendor.ThermaCoreProbe;
 import com.nexahome.vendor.ThermaCoreUnit;
 
-// ThermaCore makes climate units and temperature probes only
 @Component
 public class ThermaCoreFactory implements VendorDeviceFactory {
     @Override

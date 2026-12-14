@@ -61,9 +61,9 @@ class RuleHistoryAndSubscriptionApiTest extends ApiTestSupport {
 
         engine.removeRule(rule);
         ruleService.loadSavedRules();
-        engine.onTime(LocalDateTime.of(2026, 12, 16, 3, 7)); // Wednesday
+        engine.onTime(LocalDateTime.of(2026, 12, 16, 3, 7));
         assertThat(devices.require(lamp).getStatus()).isEqualTo(DeviceStatus.OFF);
-        engine.onTime(LocalDateTime.of(2026, 12, 14, 3, 7)); // Monday
+        engine.onTime(LocalDateTime.of(2026, 12, 14, 3, 7));
         assertThat(devices.require(lamp).getStatus()).isEqualTo(DeviceStatus.ONLINE);
 
         mvc.perform(get("/api/v1/rules/" + rule + "/history").header("Authorization", omar))

@@ -22,7 +22,6 @@ import com.nexahome.repository.RuleExecutionRepository;
 import com.nexahome.repository.RuleRepository;
 import com.nexahome.repository.SceneRepository;
 
-// Deletes a household together with everything that belongs to it
 @Service
 public class HouseholdRemovalService {
     private final HouseholdService householdService;

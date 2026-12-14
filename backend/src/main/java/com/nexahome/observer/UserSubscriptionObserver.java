@@ -7,7 +7,6 @@ import com.nexahome.repository.ReadingSubscriptionRepository;
 import com.nexahome.service.HouseholdService;
 import com.nexahome.service.LiveFeedPublisher;
 
-// Passes each reading on to the users who follow that device
 @Component
 public class UserSubscriptionObserver implements SensorObserver {
     private final ReadingSubscriptionRepository subscriptions;
@@ -26,7 +25,6 @@ public class UserSubscriptionObserver implements SensorObserver {
     public void onReading(SensorReading reading) {
         subscriptions.findByDeviceId(reading.deviceId()).stream()
                 .filter(s -> s.wants(reading.metric()))
-                // someone removed from the home stops getting updates
                 .filter(s -> households.findAccessProfile(s.getUserId(), s.getHomeId()).isPresent())
                 .forEach(s -> feed.publishToUser(s.getUserId(), reading));
     }

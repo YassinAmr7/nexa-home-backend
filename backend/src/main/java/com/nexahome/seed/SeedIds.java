@@ -1,6 +1,5 @@
 package com.nexahome.seed;
 
-// Fixed ids for the demo data so everyone uses the same room/device ids
 public final class SeedIds {
     private SeedIds() {
     }

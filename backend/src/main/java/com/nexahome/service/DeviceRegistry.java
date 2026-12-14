@@ -59,7 +59,6 @@ public class DeviceRegistry {
         this.rules = rules;
     }
 
-    // rebuild the live device objects from the saved rows
     @PostConstruct
     void loadSavedDevices() {
         for (DeviceEntity e : repository.findAll()) {
@@ -153,7 +152,6 @@ public class DeviceRegistry {
         statusChanges.save(new DeviceStatusChange(device.getId(), device.getStatus(), device.getStatusMessage()));
     }
 
-    // called by every device when it changes: save it, push it to the frontend and check for alerts
     private void onDeviceChanged(ManagedDevice device) {
         repository.findById(device.getId()).ifPresent(entity -> {
             if (entity.getStatus() != device.getStatus()) {

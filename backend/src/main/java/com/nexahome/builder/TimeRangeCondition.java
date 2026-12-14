@@ -15,7 +15,6 @@ public class TimeRangeCondition implements ICondition {
     @Override
     public boolean isMet() {
         LocalTime now = LocalTime.now();
-        // Equal endpoints represent a full-day window. Overnight ranges wrap midnight.
         if (from.equals(to)) return true;
         if (from.isBefore(to)) return !now.isBefore(from) && now.isBefore(to);
         return !now.isBefore(from) || now.isBefore(to);

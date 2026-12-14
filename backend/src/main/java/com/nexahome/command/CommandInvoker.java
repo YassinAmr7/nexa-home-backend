@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** Runs commands through the Proxy and keeps one undo history per home. */
 @Component
 public class CommandInvoker {
     private record Entry(DeviceCommand command, List<String> deviceIds, String userId, Instant at) { }
@@ -24,12 +23,11 @@ public class CommandInvoker {
 
     public synchronized void run(String userId, String homeId, DeviceCommand command,
                                  Collection<String> deviceIds) {
-        controller.executeAll(userId, command, deviceIds); // throws if not allowed
+        controller.executeAll(userId, command, deviceIds);
         history.computeIfAbsent(homeId, id -> new ArrayDeque<>())
                 .push(new Entry(command, List.copyOf(deviceIds), userId, Instant.now()));
     }
 
-    /** Newest first. Only commands that can still be undone. */
     public synchronized List<HistoryItem> history(String homeId) {
         Deque<Entry> stack = history.getOrDefault(homeId, new ArrayDeque<>());
         return stack.stream()
@@ -37,7 +35,6 @@ public class CommandInvoker {
                 .toList();
     }
 
-    /** Returns false when there is nothing to undo. */
     public synchronized boolean undo(String userId, String homeId) {
         Deque<Entry> stack = history.get(homeId);
         if (stack == null || stack.isEmpty()) return false;
@@ -45,10 +42,10 @@ public class CommandInvoker {
         try {
             controller.executeAll(userId, reverseOf(last.command()), last.deviceIds());
         } catch (NotFoundException e) {
-            stack.pop(); // a device was removed, so this step can never be undone
+            stack.pop();
             throw e;
         }
-        stack.pop(); // only after it succeeded
+        stack.pop();
         return true;
     }
 

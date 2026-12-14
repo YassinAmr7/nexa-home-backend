@@ -3,7 +3,6 @@ package com.nexahome.service;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
-// Sends updates to /topic/homes/{homeId}/{readings|devices|alerts}
 @Component
 public class LiveFeedPublisher {
     private final SimpMessagingTemplate messaging;

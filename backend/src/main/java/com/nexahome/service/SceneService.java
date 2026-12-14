@@ -34,13 +34,11 @@ public class SceneService {
         this.scenes = scenes;
     }
 
-    /** Good Night: all lights and air conditioners off. */
     public void goodNight(String userId, String homeId) {
         households.requireMember(userId, homeId);
         turnOff(userId, homeId, "Good Night", tree.build(homeId).get(homeId));
     }
 
-    /** areaId is a group, room, floor or home id. */
     public void areaOff(String userId, String homeId, String areaId) {
         households.requireMember(userId, homeId);
         ComponentGroup area = tree.build(homeId).get(areaId);
@@ -107,7 +105,7 @@ public class SceneService {
         List<String> ids = new ArrayList<>();
         for (SceneStep step : scene.getSteps()) {
             ManagedDevice device = current.get(step.getDeviceId());
-            if (device == null || device.getStatus() == DeviceStatus.OFFLINE) continue; // skip
+            if (device == null || device.getStatus() == DeviceStatus.OFFLINE) continue;
             if (device.getStatus() == DeviceStatus.FAULT && step.getAction() != SceneStep.Action.OFF) continue;
             commands.add(switch (step.getAction()) {
                 case ON -> new TurnOnCommand(device);
@@ -126,7 +124,7 @@ public class SceneService {
 
     private void turnOff(String userId, String homeId, String name, HomeComponent area) {
         Map<String, DeviceCommand> batch = new java.util.LinkedHashMap<>();
-        area.turnOff(batch); // Composite: each leaf decides whether it takes part
+        area.turnOff(batch);
         if (batch.isEmpty()) return;
         invoker.run(userId, homeId, new MacroCommand(name, List.copyOf(batch.values())), batch.keySet());
     }

@@ -11,7 +11,6 @@ import com.nexahome.state.DeviceContext;
 import com.nexahome.state.DeviceState;
 import com.nexahome.state.OffState;
 
-// Base class for all adapters. Subclasses only implement the vendor* methods.
 public abstract class AbstractDeviceAdapter implements ManagedDevice, DeviceContext {
     private final String id;
     private final String homeId;
@@ -104,7 +103,6 @@ public abstract class AbstractDeviceAdapter implements ManagedDevice, DeviceCont
         state.reconnect(this);
     }
 
-    // ---- DeviceContext: the operations the states are allowed to use ----
 
     @Override
     public String deviceName() {

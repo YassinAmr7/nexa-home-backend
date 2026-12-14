@@ -4,7 +4,6 @@ import java.util.Map;
 
 import com.nexahome.command.DeviceCommand;
 
-// Changes the active policy of a home. It is a command so undo puts the previous policy back.
 class SwitchPolicyCommand implements DeviceCommand {
     private final Map<String, EnergyPolicy> activePolicies;
     private final String homeId;

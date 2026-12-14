@@ -7,7 +7,6 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// Drives the rules that do not start from a sensor reading
 @Component
 public class RuleScheduler {
     private final RuleEngine engine;

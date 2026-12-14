@@ -10,7 +10,7 @@ public class DeviceGroup {
     @Id private String id;
     private String roomId;
     private String name;
-    private String parentId; // null when the group sits directly in the room
+    private String parentId;
     @ElementCollection(fetch = FetchType.EAGER)
     private Set<String> deviceIds = new HashSet<>();
 
