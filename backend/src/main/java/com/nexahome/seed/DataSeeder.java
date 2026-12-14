@@ -6,6 +6,7 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Map;
 import java.util.Set;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,10 @@ import com.nexahome.repository.HouseholdRepository;
 import com.nexahome.repository.MembershipRepository;
 import com.nexahome.repository.UserRepository;
 import com.nexahome.service.DeviceRegistry;
+import com.nexahome.dto.RuleDtos.RuleRequest;
+import com.nexahome.dto.RuleDtos.TriggerBody;
+import com.nexahome.entity.ActionSpec;
+import com.nexahome.service.RuleService;
 
 @Component
 @Order(1)
@@ -39,14 +44,17 @@ public class DataSeeder implements CommandLineRunner {
     private final MembershipRepository memberships;
     private final DeviceRegistry devices;
     private final PasswordEncoder passwordEncoder;
+    private final RuleService ruleService;
+
 
     public DataSeeder(UserRepository users, HouseholdRepository households, MembershipRepository memberships,
-                      DeviceRegistry devices, PasswordEncoder passwordEncoder) {
+                      DeviceRegistry devices, PasswordEncoder passwordEncoder,RuleService ruleService) {
         this.users = users;
         this.households = households;
         this.memberships = memberships;
         this.devices = devices;
         this.passwordEncoder = passwordEncoder;
+        this.ruleService = ruleService;
     }
 
     @Override
@@ -104,6 +112,16 @@ public class DataSeeder implements CommandLineRunner {
                 Set.of(DayOfWeek.SATURDAY), LocalTime.of(10, 0), LocalTime.of(14, 0));
         cleanerMembership.setGuestPermission(permission);
         memberships.save(cleanerMembership);
+
+        // demo rule: cool the living room when it gets hot
+        ruleService.create(USER_OMAR, HOME, new RuleRequest(
+                "Cool the living room",
+                new TriggerBody(LIVING_TEMP_SENSOR, "temperature", "GREATER_THAN", 26.0),
+                List.of(),
+                List.of(new ActionSpec("ON", LIVING_AC, null, null),
+                        new ActionSpec("SETTING", LIVING_AC, "setpoint", 22.0)),
+                60L,
+                true));
 
         log.info("Seeded demo household '{}' with 3 users and {} devices (password: {})",
                 home.getName(), devices.listByHome(HOME).size(), SEED_PASSWORD);

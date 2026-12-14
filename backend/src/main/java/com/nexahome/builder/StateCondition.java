@@ -1,8 +1,11 @@
 package com.nexahome.builder;
-import com.nexahome.service.DeviceRegistry;
-import com.nexahome.adapter.SmartDevice;
 
-public class StateCondition implements ICondition{
+import com.nexahome.adapter.SmartDevice;
+import com.nexahome.enums.Operator;
+import com.nexahome.service.DeviceRegistry;
+import java.util.Objects;
+
+public class StateCondition implements ICondition {
     private final DeviceRegistry devices;
     private final String deviceId;
     private final String metric;
@@ -10,10 +13,13 @@ public class StateCondition implements ICondition{
     private final double value;
 
     public StateCondition(DeviceRegistry devices, String deviceId, String metric, Operator operator, double value) {
-        this.devices = devices;
+        this.devices = Objects.requireNonNull(devices, "Device registry is required");
+        if (deviceId == null || deviceId.isBlank()) throw new IllegalArgumentException("Condition deviceId is required");
+        if (metric == null || metric.isBlank()) throw new IllegalArgumentException("Condition metric is required");
         this.deviceId = deviceId;
         this.metric = metric;
-        this.operator = operator;
+        this.operator = Objects.requireNonNull(operator, "Condition operator is required");
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Condition value must be finite");
         this.value = value;
     }
 
@@ -21,9 +27,6 @@ public class StateCondition implements ICondition{
     public boolean isMet() {
         SmartDevice device = devices.require(deviceId);
         Object reading = device.getReadings().get(metric);
-        if (!(reading instanceof Number n)) {
-            return false;
-        }
-        return operator.test(n.doubleValue(), value);
+        return reading instanceof Number number && operator.test(number.doubleValue(), value);
     }
 }

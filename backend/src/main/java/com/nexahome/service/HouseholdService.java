@@ -68,7 +68,7 @@ public class HouseholdService {
 
     @Transactional
     public HouseholdSummary create(String userId, String name) {
-        User owner = users.findById(userId).orElseThrow(() -> new NotFoundException("User", userId));
+        User owner = users.findById(userId).orElseThrow(() -> new NotFoundException("User",userId));
         Household household = households.save(new Household(null, name.trim()));
         memberships.save(new Membership(owner, household, Role.OWNER));
         return new HouseholdSummary(household.getId(), household.getName(), Role.OWNER, 1);
@@ -107,12 +107,12 @@ public class HouseholdService {
     public MemberDto invite(String userId, String householdId, String email, Role role) {
         requireRole(userId, householdId, Role.OWNER);
         User invitee = users.findByEmail(email.toLowerCase())
-                .orElseThrow(() -> new NotFoundException("Account with email", email));
+                .orElseThrow(() -> new NotFoundException("Account with email",userId));
         if (memberships.findByUserIdAndHouseholdId(invitee.getId(), householdId).isPresent()) {
             throw new ConflictException("ALREADY_MEMBER", invitee.getName() + " is already in this household");
         }
         Household household = households.findById(householdId)
-                .orElseThrow(() -> new NotFoundException("Household", householdId));
+                .orElseThrow(() -> new NotFoundException("Household",householdId));
         Membership m = new Membership(invitee, household, role);
         if (role == Role.GUEST) {
             m.setGuestPermission(new GuestPermission(m));
@@ -162,7 +162,7 @@ public class HouseholdService {
 
     private Membership findMembership(String userId, String householdId) {
         if (!households.existsById(householdId)) {
-            throw new NotFoundException("Household", householdId);
+            throw new NotFoundException("Household",userId);
         }
         return memberships.findByUserIdAndHouseholdId(userId, householdId)
                 .orElseThrow(() -> new ForbiddenException("You are not a member of this household"));
