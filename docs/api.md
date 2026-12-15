@@ -209,6 +209,13 @@ Forces a simulated reading, for demos: `{ "metric": "temperature", "value": 27 }
 ## Rooms, groups, scenes, commands (M3)
 _TODO Nejar_
 
+### `POST /homes/{homeId}/areas/{areaId}/off` / `POST /homes/{homeId}/areas/{areaId}/on` -> 200
+`areaId` is a floor or room id. Switches the area's **lights and ACs** (plugs and sensors are left alone) as one command:
+- `off`: every light and AC that isn't OFFLINE.
+- `on`: every light and AC that is `OFF`. FAULT and OFFLINE devices are skipped, so one broken device doesn't fail the rest.
+
+The command is named `Turn off <area>` / `Turn on <area>` in `GET /homes/{homeId}/commands`, and `POST /homes/{homeId}/undo` reverts the whole area in one step. If there is nothing to switch, nothing is recorded. Guests go through the Proxy: `403 ACCESS_DENIED` outside their rooms or hours. Unknown area: `404 NOT_FOUND`.
+
 ## Rules, schedules, readings, subscriptions (M4)
 
 `SensorReading`:

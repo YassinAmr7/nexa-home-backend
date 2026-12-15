@@ -9,6 +9,7 @@ import java.util.List;
 public interface HomeComponent {
     String name();
     void turnOff(Map<String, DeviceCommand> batch);
+    void turnOn(Map<String, DeviceCommand> batch);
     double powerWatts();
     List<ManagedDevice> devices();
 }
