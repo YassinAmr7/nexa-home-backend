@@ -10,8 +10,19 @@ public final class TopologyDtos {
     private TopologyDtos() { }
 
     public record NameRequest(@NotBlank String name) { }
-    public record GroupRequest(@NotBlank String name, @NotEmpty Set<String> deviceIds) { }
-    public record GroupDto(String id, String name, Set<String> deviceIds) { }
+
+    public record GroupRequest(@NotBlank String name, @NotEmpty Set<String> deviceIds, String parentGroupId) {
+        public GroupRequest(String name, Set<String> deviceIds) {
+            this(name, deviceIds, null);
+        }
+    }
+
+    public record GroupDto(String id, String name, Set<String> deviceIds, String parentGroupId) {
+        public GroupDto(String id, String name, Set<String> deviceIds) {
+            this(id, name, deviceIds, null);
+        }
+    }
+
     public record RoomDto(String id, String name, List<GroupDto> groups) { }
     public record FloorDto(String id, String name, List<RoomDto> rooms) { }
 
