@@ -207,31 +207,104 @@ Forces a simulated reading, for demos: `{ "metric": "temperature", "value": 27 }
 ---
 
 ## Rooms, groups, scenes, commands (M3)
-_TODO Nejar_
 
-### `GET /homes/{homeId}/scenes` -> 200
-Any member. Returns `SceneDto` list. `steps` is the number of steps; `stepList` the steps in run order.
+Floors, rooms and groups are any member's to read and an OWNER's or MEMBER's to change (`403 FORBIDDEN` for guests).
+Names only need to be non-blank. Devices aren't part of the topology: list them with `GET /homes/{homeId}/devices`
+(each `DeviceDto` has its `roomId`), or read the whole tree with power from `GET /homes/{homeId}/tree`.
+
+### `GET /homes/{homeId}/floors` -> 200
+The topology only: floors, their rooms, and each room's groups. No devices and no watts.
 ```json
-[ { "id": "scene-movie", "name": "Movie", "steps": 2,
-    "stepList": [ { "deviceId": "dev-living-tv", "action": "ON", "settingKey": null, "settingValue": null },
-                  { "deviceId": "dev-living-ceiling", "action": "SET", "settingKey": "brightness", "settingValue": "20" } ] } ]
+[ { "id": "floor-1", "name": "Floor 1", "rooms": [
+    { "id": "room-living", "name": "Living Room", "groups": [
+        { "id": "group-lamps", "name": "Lamps", "deviceIds": ["dev-living-ceiling", "dev-living-lamp"] } ] } ] } ]
 ```
 
-### `POST /homes/{homeId}/scenes` -> 200 / `PUT /homes/{homeId}/scenes/{sceneId}` -> 200 (OWNER or MEMBER)
-`{ "name": "Movie", "steps": [ { "deviceId": "...", "action": "ON|OFF|SET", "settingKey": "brightness", "settingValue": "20" } ] }`.
-`name` not blank, at least one step; `SET` needs `settingKey` and `settingValue`. `PUT` replaces every step. Returns `SceneDto`.
+### `GET /homes/{homeId}/tree` -> 200
+The Composite tree: `HOME` → `FLOOR` → `ROOM` → `GROUP` (if any) → `DEVICE`. A grouped device sits under its group, the others
+straight under their room (a device whose room is unknown, straight under the home). `powerWatts` is the sum of everything below the node (rounded to 0.1 W), `deviceCount` the number of
+devices below it, and `status` is set on `DEVICE` nodes only.
+```json
+{ "id": "home-maadi", "type": "HOME", "name": "Home", "powerWatts": 1395.0, "deviceCount": 11, "status": null, "children": [
+    { "id": "floor-1", "type": "FLOOR", "name": "Floor 1", "powerWatts": 1386.0, "deviceCount": 8, "status": null, "children": [
+        { "id": "room-living", "type": "ROOM", "name": "Living Room", "powerWatts": 1226.0, "deviceCount": 5, "status": null, "children": [
+            { "id": "dev-living-ac", "type": "DEVICE", "name": "Living Room AC", "powerWatts": 1100.0, "deviceCount": 1,
+              "status": "ONLINE", "children": [] } ] } ] } ] }
+```
 
-### `DELETE /homes/{homeId}/scenes/{sceneId}` -> 200 (OWNER or MEMBER)
+### `POST /homes/{homeId}/floors` -> 200 / `PATCH /homes/{homeId}/floors/{floorId}` -> 200
+Body `{ "name": "Floor 3" }`. Returns the floor (`{ id, name, rooms }`; a new floor has no rooms).
+
+### `DELETE /homes/{homeId}/floors/{floorId}` -> 204
+Only an empty floor: `409 FLOOR_NOT_EMPTY` while it has rooms.
+
+### `POST /homes/{homeId}/floors/{floorId}/rooms` -> 200 / `PATCH /homes/{homeId}/rooms/{roomId}` -> 200
+Body `{ "name": "Study" }`. Returns the room (`{ id, name, groups }`).
+
+### `DELETE /homes/{homeId}/rooms/{roomId}` -> 204
+Only a room with no devices (`409 ROOM_NOT_EMPTY`). Its groups are deleted with it.
+
+### `POST /homes/{homeId}/rooms/{roomId}/groups` -> 200 / `PUT /homes/{homeId}/groups/{groupId}` -> 200
+Body `{ "name": "Lamps", "deviceIds": ["dev-living-ceiling"] }`, at least one device. `PUT` replaces the name and every device.
+Returns the group (`{ id, name, deviceIds }`). Groups don't nest. Every device must be in the group's room and in no other group of
+that room, else `400 BAD_REQUEST` ("… is not a free device in this room").
+
+### `DELETE /homes/{homeId}/groups/{groupId}` -> 204
+Only ungroups its devices; they stay in their room. Deleting a device takes it out of its group, and a group left with no
+devices is deleted.
+
+### `GET /homes/{homeId}/scenes` -> 200
+Any member. `steps` is the number of steps.
+```json
+[ { "id": "scene-movie-night", "name": "Movie Night", "steps": 6 } ]
+```
+
+### `GET /homes/{homeId}/scenes/{sceneId}` -> 200
+Any member. The scene with its steps in run order (here `steps` is the list).
+```json
+{ "id": "scene-movie-night", "name": "Movie Night", "steps": [
+    { "deviceId": "dev-living-tv", "action": "ON", "settingKey": null, "settingValue": null },
+    { "deviceId": "dev-living-ceiling", "action": "SET", "settingKey": "brightness", "settingValue": "20" } ] }
+```
+
+### `POST /homes/{homeId}/scenes` -> 201 (OWNER or MEMBER)
+`{ "name": "Movie", "steps": [ { "deviceId": "...", "action": "ON|OFF|SET", "settingKey": "brightness", "settingValue": "20" } ] }`.
+`name` not blank, at least one step; `SET` needs `settingKey` and `settingValue`, and every device must be in this home
+(`400 BAD_REQUEST`). Returns `{ id, name, steps }` (the count). Scenes can't be edited: to change one, create the new
+version and delete the old one.
+
+### `DELETE /homes/{homeId}/scenes/{sceneId}` -> 204 (OWNER or MEMBER)
 
 ### `POST /homes/{homeId}/scenes/{sceneId}/run` -> 200
-Runs the steps in order as one undoable command. Steps on OFFLINE devices, and on FAULT devices unless the step is `OFF`, are skipped.
+Runs the steps in order as one undoable command, named after the scene. Steps on OFFLINE devices, and on FAULT devices unless the
+step is `OFF`, are skipped. If a step fails, the steps already done are reverted.
+
+### `POST /homes/{homeId}/scenes/good-night` -> 200
+Any member. Turns off every light and AC that isn't OFFLINE, as one command named `Good Night`.
 
 ### `POST /homes/{homeId}/areas/{areaId}/off` / `POST /homes/{homeId}/areas/{areaId}/on` -> 200
-`areaId` is a floor or room id. Switches the area's **lights and ACs** (plugs and sensors are left alone) as one command:
-- `off`: every light and AC that isn't OFFLINE.
-- `on`: every light and AC that is `OFF`. FAULT and OFFLINE devices are skipped, so one broken device doesn't fail the rest.
+`areaId` is a group, room, floor or home id. Switches **every device** in the area, whatever its kind, as one command:
+- `off`: every device that isn't OFFLINE.
+- `on`: every device that is `OFF`. FAULT and OFFLINE devices are skipped, so one broken device doesn't fail the rest.
 
-The command is named `Turn off <area>` / `Turn on <area>` in `GET /homes/{homeId}/commands`, and `POST /homes/{homeId}/undo` reverts the whole area in one step. If there is nothing to switch, nothing is recorded. Guests go through the Proxy: `403 ACCESS_DENIED` outside their rooms or hours. Unknown area: `404 NOT_FOUND`.
+The command is named `Turn off <area name>` / `Turn on <area name>` in the history. If there is nothing to switch, nothing is
+recorded. Guests go through the Proxy: `403 ACCESS_DENIED` outside their rooms or hours. Unknown area: `404 NOT_FOUND`.
+
+### `GET /homes/{homeId}/history` -> 200
+Any member. The home's undo stack, newest first, at most 50 commands. Kept in memory, so it is empty after a restart.
+`command` is the command's description (a scene's name, `Good Night`, `Turn off Living Room`, `turn on Bedroom Lamp`,
+`apply settings {setpoint=22.0} to Living Room AC`, `<POLICY> policy`).
+```json
+[ { "command": "Movie Night", "userId": "user-omar", "at": "2026-12-15T19:40:12Z" } ]
+```
+
+### `POST /homes/{homeId}/undo` / `POST /homes/{homeId}/redo` -> 200
+Any member (guests through the Proxy). `undo` reverts the newest command and moves it to the redo stack; `redo` runs the last
+undone command again. Running a new command clears the redo stack. `undone` is false when there was nothing to undo or redo.
+A command whose device was deleted is dropped and gives `404 NOT_FOUND`.
+```json
+{ "undone": true, "command": "Movie Night" }
+```
 
 ## Rules, schedules, readings, subscriptions (M4)
 
