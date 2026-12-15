@@ -83,11 +83,7 @@ _TODO Nejar_
 ## Command
 _TODO Nejar_
 
-## Observer
-_TODO Basma_
-
-## Builder
-_TODO Basma_
+*Not visible on the frontend or in the API:** the chain
 
 ## Strategy (Sorour)
 
