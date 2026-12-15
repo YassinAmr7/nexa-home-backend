@@ -1,6 +1,7 @@
 package com.nexahome.service;
 
 import com.nexahome.adapter.ManagedDevice;
+import com.nexahome.composite.DeviceLeaf;
 import com.nexahome.composite.HomeComponent;
 import com.nexahome.dto.TopologyDtos.*;
 import com.nexahome.entity.DeviceGroup;
@@ -9,10 +10,10 @@ import com.nexahome.entity.Room;
 import com.nexahome.enums.Role;
 import com.nexahome.exception.ConflictException;
 import com.nexahome.exception.NotFoundException;
-import com.nexahome.composite.DeviceLeaf;
 import com.nexahome.repository.DeviceGroupRepository;
 import com.nexahome.repository.FloorRepository;
 import com.nexahome.repository.RoomRepository;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -45,7 +46,7 @@ public class TopologyService {
         return floors.findByHomeId(homeId).stream().map(f -> new FloorDto(f.getId(), f.getName(),
                 rooms.findByFloorId(f.getId()).stream().map(r -> new RoomDto(r.getId(), r.getName(),
                         groups.findByRoomId(r.getId()).stream()
-                                .map(g -> new GroupDto(g.getId(), g.getName(), g.getDeviceIds()))
+                                .map(this::toDto)
                                 .toList()))
                         .toList()))
                 .toList();
@@ -122,26 +123,34 @@ public class TopologyService {
     public GroupDto addGroup(String userId, String homeId, String roomId, GroupRequest req) {
         requireEditor(userId, homeId);
         findRoom(homeId, roomId);
+        String parentId = normalizeParentGroupId(homeId, roomId, null, req.parentGroupId());
         checkGroupDevices(homeId, roomId, req.deviceIds(), null);
         DeviceGroup group = groups.save(
-                new DeviceGroup(UUID.randomUUID().toString(), roomId, req.name().trim(), req.deviceIds()));
+                new DeviceGroup(UUID.randomUUID().toString(), roomId, parentId, req.name().trim(), req.deviceIds()));
         return toDto(group);
     }
 
-    /** Replaces the name and the devices of a group. */
+    /** Replaces the name, optional parent group and the devices of a group. */
     public GroupDto updateGroup(String userId, String homeId, String groupId, GroupRequest req) {
         requireEditor(userId, homeId);
         DeviceGroup group = findGroup(homeId, groupId);
+        String parentId = normalizeParentGroupId(homeId, group.getRoomId(), groupId, req.parentGroupId());
         checkGroupDevices(homeId, group.getRoomId(), req.deviceIds(), groupId);
         group.setName(req.name().trim());
+        group.setParentGroupId(parentId);
         group.replaceDevices(req.deviceIds());
         return toDto(groups.save(group));
     }
 
-    /** Deleting a group only ungroups its devices; the devices stay in their room. */
+    /** Deleting a group only ungroups its devices; any subgroups move up under the room. */
     public void deleteGroup(String userId, String homeId, String groupId) {
         requireEditor(userId, homeId);
-        groups.delete(findGroup(homeId, groupId));
+        DeviceGroup group = findGroup(homeId, groupId);
+        for (DeviceGroup child : groups.findByParentGroupId(groupId)) {
+            child.setParentGroupId(null);
+            groups.save(child);
+        }
+        groups.delete(group);
     }
 
     /** Called when a device is removed, so no group keeps a dead id. */
@@ -149,8 +158,11 @@ public class TopologyService {
         for (DeviceGroup group : groups.findAll()) {
             if (!group.getDeviceIds().contains(deviceId)) continue;
             group.getDeviceIds().remove(deviceId);
-            if (group.getDeviceIds().isEmpty()) groups.delete(group);
-            else groups.save(group);
+            if (group.getDeviceIds().isEmpty() && groups.findByParentGroupId(group.getId()).isEmpty()) {
+                groups.delete(group);
+            } else {
+                groups.save(group);
+            }
         }
     }
 
@@ -184,6 +196,30 @@ public class TopologyService {
                 .orElseThrow(() -> new NotFoundException("Group", groupId));
     }
 
+    private String normalizeParentGroupId(String homeId, String roomId, String currentGroupId, String rawParentId) {
+        if (rawParentId == null || rawParentId.isBlank()) {
+            return null;
+        }
+        String parentId = rawParentId.trim();
+        DeviceGroup parent = findGroup(homeId, parentId);
+        if (!roomId.equals(parent.getRoomId())) {
+            throw new IllegalArgumentException("Parent group must belong to the same room");
+        }
+        Set<String> visited = new HashSet<>();
+        if (currentGroupId != null) {
+            visited.add(currentGroupId);
+        }
+        String cursor = parent.getId();
+        while (cursor != null) {
+            if (!visited.add(cursor)) {
+                throw new IllegalArgumentException("Group hierarchy cannot contain a cycle");
+            }
+            DeviceGroup current = groups.findById(cursor).orElse(null);
+            cursor = current != null ? current.getParentGroupId() : null;
+        }
+        return parentId;
+    }
+
     /** Every device must exist, live in this room and not already belong to another group. */
     private void checkGroupDevices(String homeId, String roomId, Set<String> deviceIds, String ignoreGroupId) {
         List<DeviceGroup> others = groups.findByRoomId(roomId).stream()
@@ -202,7 +238,7 @@ public class TopologyService {
     }
 
     private GroupDto toDto(DeviceGroup g) {
-        return new GroupDto(g.getId(), g.getName(), g.getDeviceIds());
+        return new GroupDto(g.getId(), g.getName(), g.getDeviceIds(), g.getParentGroupId());
     }
 
     private static double round1(double v) { return Math.round(v * 10.0) / 10.0; }
