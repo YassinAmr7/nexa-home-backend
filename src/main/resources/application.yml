@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: nexa-home
+  datasource:
+    # delete ./data to reset the db
+    url: jdbc:h2:file:./data/nexahome;AUTO_SERVER=TRUE
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  h2:
+    console:
+      enabled: true
+
+server:
+  port: 8080
+
+nexa:
+  jwt:
+    # dev secret, override with NEXA_JWT_SECRET
+    secret: ${NEXA_JWT_SECRET:2ufz62cP9gy5wleLkk7KNspochQVRt8ONRIuNUmKwRUAmqIhfvFgkXt/rqmYbGXz}
+    ttl-hours: 12
+  cors:
+    allowed-origins: http://localhost:5173
+  seed:
+    enabled: true
+  energy:
+    tariff-egp-per-kwh: 1.68
