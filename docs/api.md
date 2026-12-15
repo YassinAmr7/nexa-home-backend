@@ -134,7 +134,28 @@ Rules, enforced by the Proxy:
 - `roomIds` lists the rooms the guest may act in.
 - If `deviceIds` is not empty, the guest is limited to those devices.
 - An empty `days` list means every day.
-- `from`/`to` set to `null` means all day.
+- `from`/`to` set to `null` means all day. Send both or neither (`400 BAD_REQUEST`).
+- `from` is included and `to` is not. If `from` is later than `to`, the window runs over midnight (`22:00` to `06:00`); `days` is
+  then checked against the current day, so the hours after midnight count as the next day.
+- Days and times are in Cairo time (`nexa.timezone`). A change applies to the guest's next command, without a new login.
+
+#### What the Proxy checks (M1)
+Every device command a user sends goes through the `DeviceControlProxy` before it runs: device on/off and settings, scene run,
+Good Night, area on/off, energy policy, undo and redo. OWNER and MEMBER are never limited. For a GUEST the checks run in this order, and the first one
+that fails gives `403 ACCESS_DENIED`:
+
+| Check | `message` (after `Access denied (Proxy): `) |
+|---|---|
+| Member of the device's household (any role) | `you are not a member of this household` |
+| The device's room is in `roomIds` | `guests may not control devices in this room (Bedroom Lamp)` |
+| The device is in `deviceIds`, unless it is empty | `guests may not control TV Plug` |
+| Today is in `days`, unless it is empty | `guest access is not allowed on FRIDAY` |
+| The time is inside `from`/`to` | `guest access is only allowed 07:00 to 23:59` |
+
+- A command on several devices is all or nothing: if one device is refused, none of them change.
+- Endpoints with a `{homeId}` check the membership first, so there a non-member gets `403 FORBIDDEN` instead.
+- Reading is not limited: a guest can still list and open every device of the home.
+- Automation rules act on the devices directly, not through the Proxy. Only an OWNER or MEMBER can create them.
 
 ### `DELETE /households/{id}/members/{uid}` -> 204
 

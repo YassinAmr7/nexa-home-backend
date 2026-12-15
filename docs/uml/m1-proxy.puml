@@ -1,0 +1,76 @@
+@startuml m1-proxy
+!pragma layout smetana
+title Proxy - access control on device commands
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "proxy" {
+  interface DeviceController <<Subject>> {
+    +execute(userId, command, deviceId)
+    +executeAll(userId, command, deviceIds)
+  }
+  class DeviceControlProxy <<Proxy>> {
+    -real : DeviceController
+    -clock : Clock
+    +execute(userId, command, deviceId)
+    +executeAll(userId, command, deviceIds)
+    -checkAccess(userId, command, deviceIds)
+    -denialReason(userId, device) : Optional
+    -guestDenialReason(guest, device) : Optional
+  }
+  class RealDeviceController <<RealSubject>> {
+    +execute(userId, command, deviceId)
+    +executeAll(userId, command, deviceIds)
+  }
+  class AccessDeniedException
+  class ProxyConfig {
+    +deviceController(devices, households, clock) : DeviceController
+  }
+}
+
+package "command" {
+  class CommandInvoker <<Client>> {
+    -controller : DeviceController
+    +run(userId, homeId, command, deviceIds)
+    +undo(userId, homeId)
+    +redo(userId, homeId)
+  }
+  interface DeviceCommand {
+    +execute()
+    +undo()
+    +describe() : String
+  }
+}
+
+package "service" {
+  class DeviceRegistry {
+    +require(deviceId) : ManagedDevice
+  }
+  class HouseholdService {
+    +findAccessProfile(userId, householdId) : Optional
+  }
+}
+
+package "dto" {
+  class AccessProfile {
+    role
+    roomIds
+    deviceIds
+    days
+    windowStart
+    windowEnd
+  }
+}
+
+DeviceController <|.. DeviceControlProxy
+DeviceController <|.. RealDeviceController
+DeviceControlProxy o--> DeviceController : real
+CommandInvoker --> DeviceController
+RealDeviceController ..> DeviceCommand : executes
+DeviceControlProxy --> DeviceRegistry : finds device
+DeviceControlProxy --> HouseholdService : finds role
+HouseholdService ..> AccessProfile : returns
+DeviceControlProxy ..> AccessDeniedException : throws
+ProxyConfig ..> DeviceControlProxy : creates
+ProxyConfig ..> RealDeviceController : creates
+@enduml
