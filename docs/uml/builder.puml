@@ -1,0 +1,120 @@
+@startuml Builder_Pattern
+title Builder Pattern - Rule construction (NexaHome)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+left to right direction
+
+class RuleBuilder <<Builder>> {
+  - name : String
+  - id : String
+  - homeId : String
+  - trigger : Trigger
+  - conditions : List<ICondition>
+  - actions : List<RuleAction>
+  - cooldown : Duration
+  - enabled : boolean
+  + RuleBuilder(name : String)
+  + id(id : String) : RuleBuilder
+  + forHome(homeId : String) : RuleBuilder
+  + when(trigger : Trigger) : RuleBuilder
+  + addCondition(c : ICondition) : RuleBuilder
+  + addAction(a : RuleAction) : RuleBuilder
+  + cooldown(d : Duration) : RuleBuilder
+  + enabled(e : boolean) : RuleBuilder
+  + build() : Rule
+}
+
+class Rule <<Product>> {
+  - id : String
+  - name : String
+  - homeId : String
+  - trigger : Trigger
+  - actions : List<RuleAction>
+  - conditions : List<ICondition>
+  - cooldown : Duration
+  - enabled : boolean
+  - lastFired : Instant
+  ~ Rule(id, name, homeId, trigger, actions, conditions, cooldown, enabled)
+  + shouldFire(reading : SensorReading) : boolean
+  + tryFire(reading : SensorReading) : boolean
+  + tryRun(triggered : boolean, cause : String) : Optional<RuleRun>
+  + fire() : void
+  - canFire(triggered : boolean, now : Instant) : boolean
+}
+
+class RuleService <<Director / Client>> {
+  ~ toRule(e : RuleEntity) : Rule
+}
+
+class RuleEngine {
+  + addRule(rule : Rule) : void
+  + replaceRule(rule : Rule) : void
+  + removeRule(id : String) : void
+}
+
+class RuleRun <<record>> {
+  + ruleId : String
+  + ruleName : String
+  + homeId : String
+  + cause : String
+  + done : List<String>
+  + failed : List<String>
+  + at : Instant
+}
+
+class Trigger {
+  + match(r : SensorReading) : boolean
+  + matchesTime(now : LocalDateTime) : boolean
+  + matchesStatus(deviceId : String, s : DeviceStatus) : boolean
+  + {static} atTime(time, days) : Trigger
+  + {static} onStatus(deviceId, status) : Trigger
+}
+
+interface ICondition {
+  + isMet() : boolean
+}
+class StateCondition
+class TotalPowerCondition
+class TimeRangeCondition
+class HomeModeCondition
+class DeviceHealthyCondition
+class RecentMotionCondition
+
+interface RuleAction {
+  + execute() : void
+  + describe() : String
+}
+class SwitchAction
+class SettingAction
+
+RuleService ..> RuleBuilder : creates / configures
+RuleBuilder ..> Rule : <<create>> build()
+RuleService ..> Rule : gets
+RuleService --> RuleEngine : addRule()
+RuleEngine o-- "0..*" Rule
+Rule ..> RuleRun : <<create>>
+
+RuleBuilder o-- "0..1" Trigger
+RuleBuilder o-- "0..*" ICondition
+RuleBuilder o-- "1..*" RuleAction
+Rule *-- Trigger
+Rule *-- "0..*" ICondition
+Rule *-- "1..*" RuleAction
+
+ICondition <|.. StateCondition
+ICondition <|.. TotalPowerCondition
+ICondition <|.. TimeRangeCondition
+ICondition <|.. HomeModeCondition
+ICondition <|.. DeviceHealthyCondition
+ICondition <|.. RecentMotionCondition
+
+RuleAction <|.. SwitchAction
+RuleAction <|.. SettingAction
+
+note bottom of RuleBuilder
+  build() validates: id, name, homeId,
+  trigger and >= 1 action are required,
+  else throws IllegalStateException.
+  Each setter returns this (fluent API).
+end note
+@enduml
