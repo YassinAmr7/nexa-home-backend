@@ -26,35 +26,39 @@ class ThresholdAlertObserverTest {
         hub.notifyObservers(reading(LIVING_AC, "powerW", 1900));
         hub.notifyObservers(reading(LIVING_AC, "powerW", 2000));
 
-        assertThat(countMatching("is using")).isEqualTo(1);
+        assertThat(countMatching(LIVING_AC, "is using")).isEqualTo(1);
 
         hub.notifyObservers(reading(LIVING_AC, "powerW", 300));
         hub.notifyObservers(reading(LIVING_AC, "powerW", 1800));
 
-        assertThat(countMatching("is using")).isEqualTo(2);
+        assertThat(countMatching(LIVING_AC, "is using")).isEqualTo(2);
     }
 
     @Test
     void lowBatteryRaisesAnAlert() {
         hub.notifyObservers(reading(BEDROOM_SENSOR, "battery", 8));
 
-        assertThat(countMatching("battery is low")).isEqualTo(1);
+        assertThat(countMatching(BEDROOM_SENSOR, "battery is low")).isEqualTo(1);
     }
 
     @Test
     void normalReadingsRaiseNothing() {
-        int before = alerts.list(USER_OMAR, HOME, false).size();
+        long before = countFor(LIVING_AC) + countFor(BEDROOM_SENSOR);
 
         hub.notifyObservers(reading(LIVING_AC, "powerW", 400));
         hub.notifyObservers(reading(BEDROOM_SENSOR, "battery", 90));
         hub.notifyObservers(reading(LIVING_AC, "temperature", 80));
 
-        assertThat(alerts.list(USER_OMAR, HOME, false)).hasSize(before);
+        assertThat(countFor(LIVING_AC) + countFor(BEDROOM_SENSOR)).isEqualTo(before);
     }
 
-    private long countMatching(String text) {
-        return alerts.list(USER_OMAR, HOME, false).stream().map(AlertDto::message)
-                .filter(m -> m.contains(text)).count();
+    private long countMatching(String deviceId, String text) {
+        return alerts.list(USER_OMAR, HOME, false).stream()
+                .filter(a -> deviceId.equals(a.deviceId()) && a.message().contains(text)).count();
+    }
+
+    private long countFor(String deviceId) {
+        return alerts.list(USER_OMAR, HOME, false).stream().filter(a -> deviceId.equals(a.deviceId())).count();
     }
 
     private SensorReading reading(String deviceId, String metric, double value) {

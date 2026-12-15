@@ -39,7 +39,7 @@ cd backend
 | 6 | Command | Behavioral | M3 Nejar | `command/` |
 | 7 | Observer | Behavioral | M4 Basma | `observer/` |
 | 8 | Builder (bonus) | Creational | M4 Basma | `builder/` |
-| 9 | Strategy | Behavioral | M5 Sorour | `strategy/` |
+| 9 | Strategy | Behavioral | M5 Sorour | `energy/` |
 | 10 | Chain of Responsibility (bonus) | Behavioral | M5 Sorour | `chain/` |
 
 ## Team

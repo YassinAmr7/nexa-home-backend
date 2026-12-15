@@ -1,0 +1,59 @@
+@startuml m5-state
+!pragma layout smetana
+title State - device status
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "state" {
+  interface DeviceState <<State>> {
+    +status() : DeviceStatus
+    +isReachable() : boolean
+    +turnOn(ctx)
+    +turnOff(ctx)
+    +applySetting(ctx, key, value)
+    +reportFault(ctx, reason)
+    +goOffline(ctx)
+    +reconnect(ctx)
+  }
+  interface DeviceContext {
+    +deviceName() : String
+    +statusMessage() : String
+    +isPoweredOn() : boolean
+    +powerOn()
+    +powerOff()
+    +applyVendorSetting(key, value)
+    +transitionTo(next, message)
+    +notifyChanged()
+  }
+  class OnlineState <<ConcreteState>>
+  class OffState <<ConcreteState>>
+  class FaultState <<ConcreteState>>
+  class OfflineState <<ConcreteState>>
+}
+
+package "adapter" {
+  abstract class AbstractDeviceAdapter <<Context>> {
+    -state : DeviceState
+    +turnOn()
+    +turnOff()
+    +applySetting(key, value)
+    +reportFault(reason)
+    +goOffline()
+    +reconnect()
+  }
+}
+
+package "exception" {
+  class DeviceUnavailableException
+}
+
+DeviceState <|.. OnlineState
+DeviceState <|.. OffState
+DeviceState <|.. FaultState
+DeviceState <|.. OfflineState
+DeviceContext <|.. AbstractDeviceAdapter
+AbstractDeviceAdapter o--> DeviceState : state
+DeviceState ..> DeviceContext
+FaultState ..> DeviceUnavailableException
+OfflineState ..> DeviceUnavailableException
+@enduml

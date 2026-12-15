@@ -37,7 +37,7 @@ Connect with `@stomp/stompjs` to `ws://localhost:8080/ws` (plain WebSocket, no S
 | `/topic/homes/{homeId}/devices` | `DeviceDto` (same shape as `GET /devices/{id}`), pushed on any device change | M2 + M5 |
 | `/topic/homes/{homeId}/readings` | `SensorReading`, about every 5 seconds per device | M4 |
 | `/topic/users/{userId}/readings` | `SensorReading`, only for the devices this user subscribed to | M4 |
-| `/topic/homes/{homeId}/alerts` | _TODO M5_ | M5 |
+| `/topic/homes/{homeId}/alerts` | `AlertDto`, pushed when a WARNING or CRITICAL alert is raised, escalated or resolved | M5 |
 
 ## Seed data
 
@@ -269,4 +269,93 @@ The caller's own subscriptions: `[ { "id": "0c02cea2", "homeId": "home-maadi", "
 ### `DELETE /subscriptions/{id}` -> 204
 
 ## Alerts, notifications, energy (M5)
-_TODO Sorour_
+
+### Device status
+Everything here needs OWNER or MEMBER and returns `DeviceDto`. They exist so the status features can be shown without waiting for a real failure.
+
+- `POST /devices/{id}/fault` with an optional `{ "reason": "compressor stuck" }`: status becomes `FAULT`, message `needs attention: compressor stuck`.
+- `POST /devices/{id}/offline`: status becomes `OFFLINE`, message `unreachable`.
+- `POST /devices/{id}/reconnect`: status goes back to `ONLINE` or `OFF`, depending on the device's switch.
+
+Every status change is pushed to `/topic/homes/{homeId}/devices`, and going to FAULT or OFFLINE, or coming back, raises an alert (see below).
+
+### `AlertDto`
+```json
+{
+  "id": "5f0c...", "homeId": "home-maadi", "deviceId": "dev-bedroom-ac",
+  "severity": "CRITICAL", "message": "Bedroom AC needs attention: compressor stuck",
+  "createdAt": "2026-12-15T10:14:07.120Z",
+  "escalated": false, "acknowledged": false, "acknowledgedBy": null,
+  "resolved": false, "resolvedBy": null, "resolvedAt": null
+}
+```
+`severity` is `INFO | WARNING | CRITICAL`. `deviceId` is null for alerts that do not come from a device.
+
+| What happens | Severity | What the chain does |
+|---|---|---|
+| A device goes to FAULT | CRITICAL | Saved, pushed to the alerts topic, notification for every OWNER. If nobody acknowledges or resolves it within 30 seconds (`nexa.alerts.escalation-seconds`), `escalated` becomes true and every member gets a notification |
+| A device goes OFFLINE | WARNING | Saved and pushed |
+| A device is back from FAULT or OFFLINE | INFO | Saved. The earlier alerts of that device become `resolved` |
+| A device reports `powerW` above 1500 (`nexa.alerts.max-power-watts`) | WARNING | Saved and pushed, once per crossing |
+| A device reports `battery` below 15 (`nexa.alerts.min-battery-percent`) | WARNING | Saved and pushed, once per crossing |
+
+Each notification also writes a `SMS sent to ...` line to the server log (no real SMS is sent).
+
+### `GET /homes/{homeId}/alerts?onlyOpen=false` -> 200
+List of `AlertDto`, newest first. Any member can call it. With `onlyOpen=true` only alerts that are neither acknowledged nor resolved are returned.
+
+### `POST /homes/{homeId}/alerts/{alertId}/acknowledge` -> 200, `AlertDto` (OWNER or MEMBER)
+Stops the escalation. `404 NOT_FOUND` for an unknown alert, `403 FORBIDDEN` for a guest.
+
+### `POST /homes/{homeId}/alerts/{alertId}/resolve` -> 200, `AlertDto` (OWNER or MEMBER)
+Closes the alert (it also counts as acknowledged).
+
+### `GET /notifications?onlyUnread=false` -> 200
+The calling user's notifications across all their households, newest first.
+```json
+[ { "id": "a41...", "homeId": "home-maadi", "alertId": "5f0c...", "message": "Bedroom AC needs attention: compressor stuck",
+    "createdAt": "2026-12-15T10:14:07.200Z", "read": false } ]
+```
+
+### `POST /notifications/{id}/read` -> 200, notification
+`404 NOT_FOUND` if the notification belongs to someone else.
+
+The four `/energy` endpoints below are for OWNER and MEMBER only; a guest gets `403 FORBIDDEN`.
+
+### `GET /homes/{homeId}/energy/policy` -> 200
+```json
+{ "active": "COMFORT", "available": ["COMFORT", "ECO", "AWAY"] }
+```
+
+### `PUT /homes/{homeId}/energy/policy` -> 200 (OWNER or MEMBER)
+`{ "policy": "ECO" }`. The policy is applied to the devices as one command, so `POST /homes/{homeId}/undo` reverts both the devices and the active policy. An unknown name gives `400 BAD_REQUEST`.
+- `COMFORT`: AC setpoint 22.
+- `ECO`: AC setpoint 26. Lights brighter than 60% are dimmed to 60%; dimmer lights are not touched.
+- `AWAY`: every light, AC and plug is switched off except the fridge plug.
+FAULT and OFFLINE devices are skipped.
+
+### `GET /homes/{homeId}/energy/compare` -> 200
+All policies on the same home, highest consumption first. The savings are against COMFORT. The cost uses `nexa.energy.tariff-egp-per-kwh` (1.68 EGP).
+```json
+[
+  { "policy": "COMFORT", "dailyKwh": 4.1, "dailyCostEgp": 6.89, "savedKwh": 0.0, "savedEgp": 0.0 },
+  { "policy": "ECO", "dailyKwh": 2.9, "dailyCostEgp": 4.87, "savedKwh": 1.2, "savedEgp": 2.02 },
+  { "policy": "AWAY", "dailyKwh": 0.4, "dailyCostEgp": 0.6, "savedKwh": 3.7, "savedEgp": 6.29 }
+]
+```
+The numbers above are an example. The estimate uses the rated watts of the working devices, so it does not change with what is switched on at that moment.
+
+### `GET /homes/{homeId}/energy/top-consumers` -> 200
+```json
+{ "totalWatts": 1480.5, "consumers": [ { "deviceId": "dev-living-ac", "name": "Living Room AC", "watts": 1100.0 } ] }
+```
+At most 5 devices, highest first, from their live power draw.
+
+### `GET /homes/{homeId}/energy/daily?days=7` -> 200
+The last `days` days (1 to 90, default 7), oldest first and ending today. Days without data show 0.
+```json
+[ { "date": "2026-12-14", "kwh": 3.42, "costEgp": 5.75 }, { "date": "2026-12-15", "kwh": 1.1, "costEgp": 1.85 } ]
+```
+The totals are added up once a minute from the home's live power draw (`nexa.energy.sample-ms`), so a fresh database starts at 0.
+
+Guests can read the alert list. Everything else in this section returns `403 FORBIDDEN` to a guest.
