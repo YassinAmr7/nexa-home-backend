@@ -62,14 +62,14 @@ public class SceneService {
     public List<SceneDto> list(String userId, String homeId) {
         households.requireMember(userId, homeId);
         return scenes.findByHomeId(homeId).stream()
-                .map(s -> new SceneDto(s.getId(), s.getName(), s.getSteps().size())).toList();
+                .map(s -> SceneDto.of(s.getId(), s.getName(), s.getSteps())).toList();
     }
 
     public SceneDto create(String userId, String homeId, SceneRequest req) {
         households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
         List<SceneStep> steps = toSteps(homeId, req);
         Scene scene = scenes.save(new Scene(UUID.randomUUID().toString(), homeId, req.name(), steps));
-        return new SceneDto(scene.getId(), scene.getName(), steps.size());
+        return SceneDto.of(scene.getId(), scene.getName(), steps);
     }
 
     public SceneDto update(String userId, String homeId, String sceneId, SceneRequest req) {
@@ -78,7 +78,7 @@ public class SceneService {
         List<SceneStep> steps = toSteps(homeId, req);
         scene.update(req.name(), steps);
         scenes.save(scene);
-        return new SceneDto(sceneId, req.name(), steps.size());
+        return SceneDto.of(sceneId, req.name(), steps);
     }
 
     public void delete(String userId, String homeId, String sceneId) {
