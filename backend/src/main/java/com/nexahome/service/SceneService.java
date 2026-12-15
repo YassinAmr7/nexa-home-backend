@@ -41,9 +41,22 @@ public class SceneService {
 
     public void areaOff(String userId, String homeId, String areaId) {
         households.requireMember(userId, homeId);
+        ComponentGroup area = findArea(homeId, areaId);
+        turnOff(userId, homeId, "Turn off " + area.name(), area);
+    }
+
+    public void areaOn(String userId, String homeId, String areaId) {
+        households.requireMember(userId, homeId);
+        ComponentGroup area = findArea(homeId, areaId);
+        Map<String, DeviceCommand> batch = new java.util.LinkedHashMap<>();
+        area.turnOn(batch);
+        runBatch(userId, homeId, "Turn on " + area.name(), batch);
+    }
+
+    private ComponentGroup findArea(String homeId, String areaId) {
         ComponentGroup area = tree.build(homeId).get(areaId);
         if (area == null) throw new NotFoundException("Area", areaId);
-        turnOff(userId, homeId, "Turn off " + area.name(), area);
+        return area;
     }
 
     public List<SceneDto> list(String userId, String homeId) {
@@ -125,6 +138,11 @@ public class SceneService {
     private void turnOff(String userId, String homeId, String name, HomeComponent area) {
         Map<String, DeviceCommand> batch = new java.util.LinkedHashMap<>();
         area.turnOff(batch);
+        runBatch(userId, homeId, name, batch);
+    }
+
+    // One undoable command for the whole batch; nothing to do means no command on the undo stack.
+    private void runBatch(String userId, String homeId, String name, Map<String, DeviceCommand> batch) {
         if (batch.isEmpty()) return;
         invoker.run(userId, homeId, new MacroCommand(name, List.copyOf(batch.values())), batch.keySet());
     }

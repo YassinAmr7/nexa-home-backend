@@ -23,6 +23,11 @@ public class ComponentGroup implements HomeComponent {
     }
 
     @Override
+    public void turnOn(Map<String, DeviceCommand> batch) {
+        children.forEach(c -> c.turnOn(batch));
+    }
+
+    @Override
     public double powerWatts() {
         return children.stream().mapToDouble(HomeComponent::powerWatts).sum();
     }

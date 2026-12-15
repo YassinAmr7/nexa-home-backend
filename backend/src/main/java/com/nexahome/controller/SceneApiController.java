@@ -47,6 +47,12 @@ public class SceneApiController {
         scenes.areaOff(CurrentUser.id(jwt), homeId, areaId);
     }
 
+    @PostMapping("/areas/{areaId}/on")
+    public void areaOn(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                       @PathVariable String areaId) {
+        scenes.areaOn(CurrentUser.id(jwt), homeId, areaId);
+    }
+
     @PostMapping("/undo")
     public Map<String, Boolean> undo(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
         return Map.of("undone", scenes.undo(CurrentUser.id(jwt), homeId));
