@@ -209,6 +209,23 @@ Forces a simulated reading, for demos: `{ "metric": "temperature", "value": 27 }
 ## Rooms, groups, scenes, commands (M3)
 _TODO Nejar_
 
+### `GET /homes/{homeId}/scenes` -> 200
+Any member. Returns `SceneDto` list. `steps` is the number of steps; `stepList` the steps in run order.
+```json
+[ { "id": "scene-movie", "name": "Movie", "steps": 2,
+    "stepList": [ { "deviceId": "dev-living-tv", "action": "ON", "settingKey": null, "settingValue": null },
+                  { "deviceId": "dev-living-ceiling", "action": "SET", "settingKey": "brightness", "settingValue": "20" } ] } ]
+```
+
+### `POST /homes/{homeId}/scenes` -> 200 / `PUT /homes/{homeId}/scenes/{sceneId}` -> 200 (OWNER or MEMBER)
+`{ "name": "Movie", "steps": [ { "deviceId": "...", "action": "ON|OFF|SET", "settingKey": "brightness", "settingValue": "20" } ] }`.
+`name` not blank, at least one step; `SET` needs `settingKey` and `settingValue`. `PUT` replaces every step. Returns `SceneDto`.
+
+### `DELETE /homes/{homeId}/scenes/{sceneId}` -> 200 (OWNER or MEMBER)
+
+### `POST /homes/{homeId}/scenes/{sceneId}/run` -> 200
+Runs the steps in order as one undoable command. Steps on OFFLINE devices, and on FAULT devices unless the step is `OFF`, are skipped.
+
 ### `POST /homes/{homeId}/areas/{areaId}/off` / `POST /homes/{homeId}/areas/{areaId}/on` -> 200
 `areaId` is a floor or room id. Switches the area's **lights and ACs** (plugs and sensors are left alone) as one command:
 - `off`: every light and AC that isn't OFFLINE.
