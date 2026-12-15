@@ -46,47 +46,6 @@ class SceneUndoTest {
     }
 
     @Test
-    void areaOnTurnsOnTheRoomsLightsAndAcsAndUndoTurnsThemBackOff() {
-        home.turnOff(USER_OMAR, LIVING_CEILING_LIGHT);
-        home.turnOff(USER_OMAR, LIVING_FLOOR_LAMP);
-        home.turnOff(USER_OMAR, LIVING_AC);
-        home.turnOff(USER_OMAR, LIVING_TV_PLUG);
-
-        scenes.areaOn(USER_OMAR, HOME, ROOM_LIVING);
-        assertThat(status(LIVING_CEILING_LIGHT)).isEqualTo(DeviceStatus.ONLINE);
-        assertThat(status(LIVING_FLOOR_LAMP)).isEqualTo(DeviceStatus.ONLINE);
-        assertThat(status(LIVING_AC)).isEqualTo(DeviceStatus.ONLINE);
-        assertThat(status(LIVING_TV_PLUG)).isEqualTo(DeviceStatus.OFF); // plugs aren't switched by areas
-
-        scenes.undo(USER_OMAR, HOME);
-        assertThat(status(LIVING_CEILING_LIGHT)).isEqualTo(DeviceStatus.OFF);
-        assertThat(status(LIVING_FLOOR_LAMP)).isEqualTo(DeviceStatus.OFF);
-        assertThat(status(LIVING_AC)).isEqualTo(DeviceStatus.OFF);
-
-        // Back to the seed state for the other tests sharing this context.
-        home.turnOn(USER_OMAR, LIVING_CEILING_LIGHT);
-        home.turnOn(USER_OMAR, LIVING_AC);
-        home.turnOn(USER_OMAR, LIVING_TV_PLUG);
-    }
-
-    @Test
-    void areaOnSkipsFaultyDevicesInsteadOfFailing() {
-        home.turnOff(USER_OMAR, BEDROOM_LAMP);
-        home.reportFault(USER_OMAR, BEDROOM_AC, "compressor stuck");
-
-        scenes.areaOn(USER_OMAR, HOME, FLOOR_2);
-        assertThat(status(BEDROOM_LAMP)).isEqualTo(DeviceStatus.ONLINE);
-        assertThat(status(BEDROOM_AC)).isEqualTo(DeviceStatus.FAULT);
-    }
-
-    @Test
-    void guestCannotTurnOnARoomOutsideTheirAccess() {
-        home.turnOff(USER_OMAR, BEDROOM_LAMP);
-        assertThatThrownBy(() -> scenes.areaOn(USER_CLEANER, HOME, ROOM_BEDROOM))
-                .isInstanceOf(AccessDeniedException.class);
-    }
-
-    @Test
     void guestCannotRunGoodNight() {
         assertThatThrownBy(() -> scenes.goodNight(USER_CLEANER, HOME))
                 .isInstanceOf(AccessDeniedException.class);

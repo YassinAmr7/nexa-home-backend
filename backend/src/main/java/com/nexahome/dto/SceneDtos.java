@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
 import java.util.List;
 
 public final class SceneDtos {
@@ -13,15 +14,10 @@ public final class SceneDtos {
     public record StepRequest(@NotBlank String deviceId, @NotNull SceneStep.Action action,
                               String settingKey, String settingValue) { }
     public record SceneRequest(@NotBlank String name, @NotEmpty List<@Valid StepRequest> steps) { }
-    public record StepDto(String deviceId, SceneStep.Action action, String settingKey, String settingValue) {
-        public static StepDto of(SceneStep s) {
-            return new StepDto(s.getDeviceId(), s.getAction(), s.getSettingKey(), s.getSettingValue());
-        }
-    }
-    // `steps` is the count (kept for existing clients); `stepList` holds the steps in run order.
-    public record SceneDto(String id, String name, int steps, List<StepDto> stepList) {
-        public static SceneDto of(String id, String name, List<SceneStep> steps) {
-            return new SceneDto(id, name, steps.size(), steps.stream().map(StepDto::of).toList());
-        }
-    }
+    public record SceneDto(String id, String name, int steps) { }
+    public record StepDto(String deviceId, SceneStep.Action action, String settingKey, String settingValue) { }
+    public record SceneDetailDto(String id, String name, List<StepDto> steps) { }
+    /** undone is false when there was nothing to undo or redo; command says what was undone or redone. */
+    public record UndoResult(boolean undone, String command) { }
+    public record HistoryDto(String command, String userId, Instant at) { }
 }

@@ -5,6 +5,7 @@ import com.nexahome.enums.DeviceStatus;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/** Changes settings (brightness, setpoint) and remembers the old values. */
 public class ApplySettingsCommand implements DeviceCommand {
     private final ManagedDevice device;
     private final Map<String, Object> settings;
@@ -24,12 +25,7 @@ public class ApplySettingsCommand implements DeviceCommand {
         settings.keySet().forEach(key -> {
             if (readings.containsKey(key)) oldValues.put(key, readings.get(key));
         });
-        try {
-            settings.forEach(device::applySetting);
-        } catch (RuntimeException e) {
-            undo();
-            throw e;
-        }
+        settings.forEach(device::applySetting);
     }
 
     @Override

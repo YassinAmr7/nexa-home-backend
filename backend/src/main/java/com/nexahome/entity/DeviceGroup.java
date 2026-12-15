@@ -10,14 +10,12 @@ public class DeviceGroup {
     @Id private String id;
     private String roomId;
     private String name;
-    private String parentId;
     @ElementCollection(fetch = FetchType.EAGER)
     private Set<String> deviceIds = new HashSet<>();
 
     protected DeviceGroup() { }
 
-    public DeviceGroup(String id, String roomId, String name, Set<String> deviceIds, String parentId) {
-        this.parentId = parentId;
+    public DeviceGroup(String id, String roomId, String name, Set<String> deviceIds) {
         this.id = id;
         this.roomId = roomId;
         this.name = name;
@@ -26,8 +24,11 @@ public class DeviceGroup {
 
     public String getId() { return id; }
     public String getRoomId() { return roomId; }
-    public String getParentId() { return parentId; }
-    public boolean removeDevice(String deviceId) { return deviceIds.remove(deviceId); }
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public Set<String> getDeviceIds() { return deviceIds; }
+    public void replaceDevices(Set<String> ids) {
+        deviceIds.clear();
+        deviceIds.addAll(ids);
+    }
 }

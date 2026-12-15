@@ -1,20 +1,20 @@
 package com.nexahome.seed;
 
+import static com.nexahome.seed.SeedIds.*;
+
 import com.nexahome.entity.Scene;
 import com.nexahome.entity.SceneStep;
 import com.nexahome.entity.SceneStep.Action;
 import com.nexahome.repository.SceneRepository;
+import java.util.List;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
-import static com.nexahome.seed.SeedIds.*;
-
+/** Two ready-made scenes for the demo. Good Night needs no seed: it is built from the home tree. */
 @Component
-@Order(3)
+@Order(3) // after DataSeeder (devices) and TopologySeeder (rooms)
 @ConditionalOnProperty(name = "nexa.seed.enabled", havingValue = "true")
 public class SceneSeeder implements CommandLineRunner {
     private final SceneRepository scenes;
@@ -23,21 +23,18 @@ public class SceneSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        seed("scene-away", "Away", off(LIVING_CEILING_LIGHT), off(LIVING_FLOOR_LAMP), off(LIVING_TV_PLUG),
-                off(LIVING_AC), off(KITCHEN_LIGHT), off(BEDROOM_LAMP), off(BEDROOM_AC));
-        seed("scene-movie", "Movie", on(LIVING_TV_PLUG), on(LIVING_CEILING_LIGHT),
-                set(LIVING_CEILING_LIGHT, "brightness", "20"), off(LIVING_FLOOR_LAMP));
-        seed("scene-morning", "Morning", on(KITCHEN_LIGHT), on(BEDROOM_LAMP),
-                set(BEDROOM_LAMP, "brightness", "60"), on(LIVING_AC), set(LIVING_AC, "setpoint", "24"));
-    }
-
-    private void seed(String id, String name, SceneStep... steps) {
-        if (!scenes.existsById(id)) scenes.save(new Scene(id, HOME, name, List.of(steps)));
-    }
-
-    private static SceneStep on(String id) { return new SceneStep(id, Action.ON, null, null); }
-    private static SceneStep off(String id) { return new SceneStep(id, Action.OFF, null, null); }
-    private static SceneStep set(String id, String key, String value) {
-        return new SceneStep(id, Action.SET, key, value);
+        if (!scenes.findByHomeId(HOME).isEmpty()) return;
+        scenes.save(new Scene(SCENE_MOVIE_NIGHT, HOME, "Movie Night", List.of(
+                new SceneStep(KITCHEN_LIGHT, Action.OFF, null, null),
+                new SceneStep(LIVING_CEILING_LIGHT, Action.ON, null, null),
+                new SceneStep(LIVING_CEILING_LIGHT, Action.SET, "brightness", "20"),
+                new SceneStep(LIVING_FLOOR_LAMP, Action.ON, null, null),
+                new SceneStep(LIVING_FLOOR_LAMP, Action.SET, "brightness", "30"),
+                new SceneStep(LIVING_TV_PLUG, Action.ON, null, null))));
+        scenes.save(new Scene(SCENE_GOOD_MORNING, HOME, "Good Morning", List.of(
+                new SceneStep(KITCHEN_LIGHT, Action.ON, null, null),
+                new SceneStep(LIVING_CEILING_LIGHT, Action.ON, null, null),
+                new SceneStep(LIVING_CEILING_LIGHT, Action.SET, "brightness", "100"),
+                new SceneStep(LIVING_AC, Action.ON, null, null))));
     }
 }

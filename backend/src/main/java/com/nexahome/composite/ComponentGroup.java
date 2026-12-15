@@ -1,39 +1,45 @@
 package com.nexahome.composite;
 
 import com.nexahome.adapter.ManagedDevice;
-import com.nexahome.command.DeviceCommand;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
-/** Composite: a home, floor, room or group. */
+/** Composite: a home, floor, room or device group. It holds other components, groups or devices. */
 public class ComponentGroup implements HomeComponent {
+    private final String id;
+    private final Type type;
     private final String name;
     private final List<HomeComponent> children = new ArrayList<>();
 
-    public ComponentGroup(String name) { this.name = name; }
+    public ComponentGroup(String id, Type type, String name) {
+        if (type == Type.DEVICE) throw new IllegalArgumentException("A group cannot be of type DEVICE");
+        this.id = id;
+        this.type = type;
+        this.name = name;
+    }
 
     public void add(HomeComponent child) { children.add(child); }
 
+    public void remove(HomeComponent child) { children.remove(child); }
+
+    public String id() { return id; }
+
+    public Type type() { return type; }
+
     public String name() { return name; }
 
-    @Override
-    public void turnOff(Map<String, DeviceCommand> batch) {
-        children.forEach(c -> c.turnOff(batch));
-    }
+    public void turnOff() { children.forEach(HomeComponent::turnOff); }
 
-    @Override
-    public void turnOn(Map<String, DeviceCommand> batch) {
-        children.forEach(c -> c.turnOn(batch));
-    }
+    public void turnOn() { children.forEach(HomeComponent::turnOn); }
 
-    @Override
     public double powerWatts() {
         return children.stream().mapToDouble(HomeComponent::powerWatts).sum();
     }
 
-    @Override
     public List<ManagedDevice> devices() {
         return children.stream().flatMap(c -> c.devices().stream()).toList();
     }
+
+    public List<HomeComponent> children() { return Collections.unmodifiableList(children); }
 }

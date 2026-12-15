@@ -12,7 +12,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
-@Order(2)
+@Order(2) // after DataSeeder
 @ConditionalOnProperty(name = "nexa.seed.enabled", havingValue = "true")
 public class TopologySeeder implements CommandLineRunner {
     private final FloorRepository floors;

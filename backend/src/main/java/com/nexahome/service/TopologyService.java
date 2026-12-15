@@ -1,106 +1,209 @@
 package com.nexahome.service;
 
-import java.util.Map;
-import com.nexahome.composite.ComponentGroup;
-import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.adapter.ManagedDevice;
+import com.nexahome.composite.HomeComponent;
 import com.nexahome.dto.TopologyDtos.*;
 import com.nexahome.entity.DeviceGroup;
 import com.nexahome.entity.Floor;
 import com.nexahome.entity.Room;
 import com.nexahome.enums.Role;
+import com.nexahome.exception.ConflictException;
 import com.nexahome.exception.NotFoundException;
+import com.nexahome.composite.DeviceLeaf;
 import com.nexahome.repository.DeviceGroupRepository;
 import com.nexahome.repository.FloorRepository;
 import com.nexahome.repository.RoomRepository;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
+/** Floors, rooms and device groups of a home (the stored shape of the Composite tree). */
 @Service
 public class TopologyService {
     private final HouseholdService households;
     private final DeviceRegistry devices;
+    private final HomeTreeBuilder treeBuilder;
     private final FloorRepository floors;
     private final RoomRepository rooms;
     private final DeviceGroupRepository groups;
-    private final HomeTreeBuilder tree;
 
-    public TopologyService(HouseholdService households, DeviceRegistry devices, FloorRepository floors,
-                           RoomRepository rooms, DeviceGroupRepository groups,
-                           HomeTreeBuilder tree) {
-        this.tree = tree;
+    public TopologyService(HouseholdService households, DeviceRegistry devices, HomeTreeBuilder treeBuilder,
+                           FloorRepository floors, RoomRepository rooms, DeviceGroupRepository groups) {
         this.households = households;
         this.devices = devices;
+        this.treeBuilder = treeBuilder;
         this.floors = floors;
         this.rooms = rooms;
         this.groups = groups;
     }
 
+    // ---------- read ----------
+
     public List<FloorDto> list(String userId, String homeId) {
         households.requireMember(userId, homeId);
-        Map<String, ComponentGroup> nodes = tree.build(homeId);
         return floors.findByHomeId(homeId).stream().map(f -> new FloorDto(f.getId(), f.getName(),
-                nodes.get(f.getId()).powerWatts(),
                 rooms.findByFloorId(f.getId()).stream().map(r -> new RoomDto(r.getId(), r.getName(),
-                        nodes.get(r.getId()).powerWatts(),
-                        nodes.get(r.getId()).devices().stream().map(DeviceDto::from).toList(),
-                        groups.findByRoomId(r.getId()).stream().map(this::toDto).toList()))
+                        groups.findByRoomId(r.getId()).stream()
+                                .map(g -> new GroupDto(g.getId(), g.getName(), g.getDeviceIds()))
+                                .toList()))
                         .toList()))
                 .toList();
     }
 
-    public void removeFromGroup(String userId, String homeId, String groupId, String deviceId) {
-        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
-        DeviceGroup group = groups.findById(groupId)
-                .orElseThrow(() -> new NotFoundException("Group", groupId));
-        requireRoom(homeId, group.getRoomId());
-        if (!group.removeDevice(deviceId)) throw new NotFoundException("Device in group", deviceId);
-        groups.save(group);
+    /** The whole Composite tree: home, floors, rooms, groups and devices, with power summed per node. */
+    public TreeNodeDto tree(String userId, String homeId) {
+        households.requireMember(userId, homeId);
+        return toNode(treeBuilder.build(homeId).get(homeId));
     }
 
-    private GroupDto toDto(DeviceGroup g) {
-        return new GroupDto(g.getId(), g.getName(), g.getParentId(), g.getDeviceIds());
+    private TreeNodeDto toNode(HomeComponent node) {
+        List<TreeNodeDto> kids = node.children().stream().map(this::toNode).toList();
+        var status = node instanceof DeviceLeaf leaf ? leaf.device().getStatus() : null;
+        return new TreeNodeDto(node.id(), node.type().name(), node.name(), round1(node.powerWatts()),
+                node.deviceCount(), status, kids);
     }
+
+    // ---------- floors ----------
 
     public FloorDto addFloor(String userId, String homeId, String name) {
-        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
-        Floor floor = floors.save(new Floor(UUID.randomUUID().toString(), homeId, name));
-        return new FloorDto(floor.getId(), floor.getName(), 0, List.of());
+        requireEditor(userId, homeId);
+        Floor floor = floors.save(new Floor(UUID.randomUUID().toString(), homeId, name.trim()));
+        return new FloorDto(floor.getId(), floor.getName(), List.of());
     }
+
+    public FloorDto renameFloor(String userId, String homeId, String floorId, String name) {
+        requireEditor(userId, homeId);
+        Floor floor = findFloor(homeId, floorId);
+        floor.setName(name.trim());
+        floors.save(floor);
+        return list(userId, homeId).stream().filter(f -> f.id().equals(floorId)).findFirst().orElseThrow();
+    }
+
+    public void deleteFloor(String userId, String homeId, String floorId) {
+        requireEditor(userId, homeId);
+        Floor floor = findFloor(homeId, floorId);
+        if (!rooms.findByFloorId(floorId).isEmpty()) {
+            throw new ConflictException("FLOOR_NOT_EMPTY", "Delete the rooms of " + floor.getName() + " first");
+        }
+        floors.delete(floor);
+    }
+
+    // ---------- rooms ----------
 
     public RoomDto addRoom(String userId, String homeId, String floorId, String name) {
-        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
-        if (floors.findByHomeId(homeId).stream().noneMatch(f -> f.getId().equals(floorId))) {
-            throw new NotFoundException("Floor", floorId);
-        }
-        Room room = rooms.save(new Room(UUID.randomUUID().toString(), floorId, name));
-        return new RoomDto(room.getId(), room.getName(), 0, List.of(), List.of());
+        requireEditor(userId, homeId);
+        findFloor(homeId, floorId);
+        Room room = rooms.save(new Room(UUID.randomUUID().toString(), floorId, name.trim()));
+        return new RoomDto(room.getId(), room.getName(), List.of());
     }
 
-    public GroupDto addGroup(String userId, String homeId, String roomId, GroupRequest req) {
-        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
-        requireRoom(homeId, roomId);
-        String parentId = req.parentGroupId();
-        if (parentId != null && groups.findByRoomId(roomId).stream().noneMatch(g -> g.getId().equals(parentId))) {
-            throw new NotFoundException("Group", parentId);
+    public RoomDto renameRoom(String userId, String homeId, String roomId, String name) {
+        requireEditor(userId, homeId);
+        Room room = findRoom(homeId, roomId);
+        room.setName(name.trim());
+        rooms.save(room);
+        return new RoomDto(room.getId(), room.getName(), groupDtos(roomId));
+    }
+
+    public void deleteRoom(String userId, String homeId, String roomId) {
+        requireEditor(userId, homeId);
+        Room room = findRoom(homeId, roomId);
+        boolean hasDevices = devices.listByHome(homeId).stream().anyMatch(d -> roomId.equals(d.getRoomId()));
+        if (hasDevices) {
+            throw new ConflictException("ROOM_NOT_EMPTY", "Remove the devices from " + room.getName() + " first");
         }
-        for (String deviceId : req.deviceIds()) {
+        groups.deleteAll(groups.findByRoomId(roomId)); // groups cannot live without their room
+        rooms.delete(room);
+    }
+
+    // ---------- groups ----------
+
+    public GroupDto addGroup(String userId, String homeId, String roomId, GroupRequest req) {
+        requireEditor(userId, homeId);
+        findRoom(homeId, roomId);
+        checkGroupDevices(homeId, roomId, req.deviceIds(), null);
+        DeviceGroup group = groups.save(
+                new DeviceGroup(UUID.randomUUID().toString(), roomId, req.name().trim(), req.deviceIds()));
+        return toDto(group);
+    }
+
+    /** Replaces the name and the devices of a group. */
+    public GroupDto updateGroup(String userId, String homeId, String groupId, GroupRequest req) {
+        requireEditor(userId, homeId);
+        DeviceGroup group = findGroup(homeId, groupId);
+        checkGroupDevices(homeId, group.getRoomId(), req.deviceIds(), groupId);
+        group.setName(req.name().trim());
+        group.replaceDevices(req.deviceIds());
+        return toDto(groups.save(group));
+    }
+
+    /** Deleting a group only ungroups its devices; the devices stay in their room. */
+    public void deleteGroup(String userId, String homeId, String groupId) {
+        requireEditor(userId, homeId);
+        groups.delete(findGroup(homeId, groupId));
+    }
+
+    /** Called when a device is removed, so no group keeps a dead id. */
+    public void onDeviceRemoved(String deviceId) {
+        for (DeviceGroup group : groups.findAll()) {
+            if (!group.getDeviceIds().contains(deviceId)) continue;
+            group.getDeviceIds().remove(deviceId);
+            if (group.getDeviceIds().isEmpty()) groups.delete(group);
+            else groups.save(group);
+        }
+    }
+
+    // ---------- lookups ----------
+
+    public void requireRoom(String homeId, String roomId) {
+        findRoom(homeId, roomId);
+    }
+
+    private void requireEditor(String userId, String homeId) {
+        households.requireRole(userId, homeId, Role.OWNER, Role.MEMBER);
+    }
+
+    private Floor findFloor(String homeId, String floorId) {
+        return floors.findByHomeId(homeId).stream().filter(f -> f.getId().equals(floorId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Floor", floorId));
+    }
+
+    private Room findRoom(String homeId, String roomId) {
+        return floors.findByHomeId(homeId).stream()
+                .flatMap(f -> rooms.findByFloorId(f.getId()).stream())
+                .filter(r -> r.getId().equals(roomId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Room", roomId));
+    }
+
+    private DeviceGroup findGroup(String homeId, String groupId) {
+        return floors.findByHomeId(homeId).stream()
+                .flatMap(f -> rooms.findByFloorId(f.getId()).stream())
+                .flatMap(r -> groups.findByRoomId(r.getId()).stream())
+                .filter(g -> g.getId().equals(groupId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Group", groupId));
+    }
+
+    /** Every device must exist, live in this room and not already belong to another group. */
+    private void checkGroupDevices(String homeId, String roomId, Set<String> deviceIds, String ignoreGroupId) {
+        List<DeviceGroup> others = groups.findByRoomId(roomId).stream()
+                .filter(g -> !g.getId().equals(ignoreGroupId)).toList();
+        for (String deviceId : deviceIds) {
             ManagedDevice device = devices.require(deviceId);
-            boolean grouped = groups.findByRoomId(roomId).stream().anyMatch(g -> g.getDeviceIds().contains(deviceId));
+            boolean grouped = others.stream().anyMatch(g -> g.getDeviceIds().contains(deviceId));
             if (!homeId.equals(device.getHomeId()) || !roomId.equals(device.getRoomId()) || grouped) {
                 throw new IllegalArgumentException(device.getName() + " is not a free device in this room");
             }
         }
-        DeviceGroup group = groups.save(
-                new DeviceGroup(UUID.randomUUID().toString(), roomId, req.name(), req.deviceIds(), parentId));
-        return toDto(group);
     }
 
-    public void requireRoom(String homeId, String roomId) {
-        boolean found = floors.findByHomeId(homeId).stream()
-                .flatMap(f -> rooms.findByFloorId(f.getId()).stream())
-                .anyMatch(r -> r.getId().equals(roomId));
-        if (!found) throw new NotFoundException("Room", roomId);
+    private List<GroupDto> groupDtos(String roomId) {
+        return groups.findByRoomId(roomId).stream().map(this::toDto).toList();
     }
+
+    private GroupDto toDto(DeviceGroup g) {
+        return new GroupDto(g.getId(), g.getName(), g.getDeviceIds());
+    }
+
+    private static double round1(double v) { return Math.round(v * 10.0) / 10.0; }
 }

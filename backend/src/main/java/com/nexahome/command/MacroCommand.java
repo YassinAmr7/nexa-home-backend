@@ -22,7 +22,7 @@ public class MacroCommand implements DeviceCommand {
                 done.add(command);
             }
         } catch (RuntimeException e) {
-            done.reversed().forEach(DeviceCommand::undo);
+            done.reversed().forEach(DeviceCommand::undo); // no half-run scenes
             throw e;
         }
     }
