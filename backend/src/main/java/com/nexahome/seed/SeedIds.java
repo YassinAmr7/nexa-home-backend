@@ -1,5 +1,6 @@
 package com.nexahome.seed;
 
+// Fixed ids for the demo data so everyone uses the same room/device ids
 public final class SeedIds {
     private SeedIds() {
     }
@@ -27,6 +28,9 @@ public final class SeedIds {
     public static final String BEDROOM_LAMP = "dev-bedroom-lamp";
     public static final String BEDROOM_AC = "dev-bedroom-ac";
     public static final String BEDROOM_SENSOR = "dev-bedroom-env";
+
+    public static final String SCENE_MOVIE_NIGHT = "scene-movie-night";
+    public static final String SCENE_GOOD_MORNING = "scene-good-morning";
 
     public static final String SEED_PASSWORD = "password123";
 }

@@ -11,7 +11,7 @@ public class Room {
     private String floorId;
     private String name;
 
-    protected Room() { }
+    protected Room() { } // required by JPA
 
     public Room(String id, String floorId, String name) {
         this.id = id;
@@ -22,4 +22,5 @@ public class Room {
     public String getId() { return id; }
     public String getFloorId() { return floorId; }
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 }

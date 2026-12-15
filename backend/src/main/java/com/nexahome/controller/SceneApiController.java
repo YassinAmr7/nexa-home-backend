@@ -1,14 +1,11 @@
 package com.nexahome.controller;
 
-import com.nexahome.command.CommandInvoker;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import com.nexahome.dto.SceneDtos.*;
 import com.nexahome.service.SceneService;
 import com.nexahome.util.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -25,10 +22,23 @@ public class SceneApiController {
         return scenes.list(CurrentUser.id(jwt), homeId);
     }
 
+    @GetMapping("/scenes/{sceneId}")
+    public SceneDetailDto get(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
+                              @PathVariable String sceneId) {
+        return scenes.get(CurrentUser.id(jwt), homeId, sceneId);
+    }
+
     @PostMapping("/scenes")
+    @ResponseStatus(HttpStatus.CREATED)
     public SceneDto create(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
                            @Valid @RequestBody SceneRequest req) {
         return scenes.create(CurrentUser.id(jwt), homeId, req);
+    }
+
+    @DeleteMapping("/scenes/{sceneId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId, @PathVariable String sceneId) {
+        scenes.delete(CurrentUser.id(jwt), homeId, sceneId);
     }
 
     @PostMapping("/scenes/{sceneId}/run")
@@ -54,24 +64,17 @@ public class SceneApiController {
     }
 
     @PostMapping("/undo")
-    public Map<String, Boolean> undo(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
-        return Map.of("undone", scenes.undo(CurrentUser.id(jwt), homeId));
+    public UndoResult undo(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
+        return scenes.undo(CurrentUser.id(jwt), homeId);
     }
 
-    @PutMapping("/scenes/{sceneId}")
-    public SceneDto update(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
-                           @PathVariable String sceneId, @Valid @RequestBody SceneRequest req) {
-        return scenes.update(CurrentUser.id(jwt), homeId, sceneId, req);
+    @PostMapping("/redo")
+    public UndoResult redo(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
+        return scenes.redo(CurrentUser.id(jwt), homeId);
     }
 
-    @DeleteMapping("/scenes/{sceneId}")
-    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId,
-                       @PathVariable String sceneId) {
-        scenes.delete(CurrentUser.id(jwt), homeId, sceneId);
-    }
-
-    @GetMapping("/commands")
-    public List<CommandInvoker.HistoryItem> history(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
+    @GetMapping("/history")
+    public List<HistoryDto> history(@AuthenticationPrincipal Jwt jwt, @PathVariable String homeId) {
         return scenes.history(CurrentUser.id(jwt), homeId);
     }
 }
