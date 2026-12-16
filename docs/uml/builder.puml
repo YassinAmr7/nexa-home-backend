@@ -111,10 +111,4 @@ ICondition <|.. RecentMotionCondition
 RuleAction <|.. SwitchAction
 RuleAction <|.. SettingAction
 
-note bottom of RuleBuilder
-  build() validates: id, name, homeId,
-  trigger and >= 1 action are required,
-  else throws IllegalStateException.
-  Each setter returns this (fluent API).
-end note
 @enduml

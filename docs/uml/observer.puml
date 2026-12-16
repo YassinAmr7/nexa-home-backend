@@ -102,8 +102,4 @@ LiveReadingsObserver --> LiveFeedPublisher : publishReading()
 UserSubscriptionObserver --> LiveFeedPublisher : publishToUser()
 UserSubscriptionObserver --> HouseholdService
 
-note right of SensorHub
-  A failing observer is caught (RuntimeException)
-  so it cannot stop the others from being notified.
-end note
 @enduml

@@ -50,12 +50,4 @@ VoltHomeFactory ..> VoltHomeSensorAdapter : creates
 ThermaCoreFactory ..> ThermaCoreThermostatAdapter : creates
 ThermaCoreFactory ..> ThermaCoreSensorAdapter : creates
 
-note bottom of VendorDeviceFactory
-  A kind the vendor does not make
-  throws UnsupportedDeviceException
-end note
-note bottom of ManagedDevice
-  Implemented by all the
-  concrete products below
-end note
 @enduml

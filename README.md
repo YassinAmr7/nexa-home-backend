@@ -9,7 +9,6 @@ Design Patterns Projects 2026, Project 1. React + Spring Boot, with 10 GoF patte
 ```bash
 cd backend
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
-./mvnw test                   # run all tests
 ```
 
 - API: http://localhost:8080/api/v1 (see [docs/api.md](docs/api.md))
