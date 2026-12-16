@@ -5,6 +5,7 @@ left to right direction
 skinparam classAttributeIconSize 0
 hide empty members
 
+class DeviceRegistry <<Client>>
 package "adapter" {
   interface SmartDevice <<Target>> {
     +turnOn()
@@ -67,6 +68,7 @@ package "vendor" {
   }
 }
 
+DeviceRegistry --> SmartDevice : uses
 SmartDevice <|-- ManagedDevice
 ManagedDevice <|.. AbstractDeviceAdapter
 AbstractDeviceAdapter <|-- LumaXLightAdapter

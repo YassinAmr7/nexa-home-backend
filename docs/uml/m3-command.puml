@@ -88,7 +88,7 @@ package "service" {
 }
 
 package "energy" {
-  class SwitchPolicyCommand
+  class SwitchPolicyCommand <<ConcreteCommand>>
   class EnergyManager <<Client>>
 }
 
