@@ -77,13 +77,60 @@ Cairo time, so run this inside those hours.
 
 > **Not visible on the frontend:** the `Access granted` and `ACCESS DENIED` lines for each command. They are in the backend's console.
 
-## Composite
-_TODO Nejar_
 
-## Command
-_TODO Nejar_
+## Composite (Nejar)
 
-*Not visible on the frontend or in the API:** the chain
+The home is one tree (home, floors, rooms, groups, devices). The same **Turn off** / **Turn on** button works on a floor and on a room, and
+the tree gives back every device inside, however deep. Log in as Omar.
+
+1. Open the **Dashboard**. The card **Maadi Apartment** shows **Floor 1** (Living Room, Kitchen) and **Floor 2** (Bedroom), and each room card has
+   its devices. Every level has a power button: **Turn off floor** on a floor, **Turn off room** on a room.
+2. Open **Rooms** and pick **Living Room**. Click **New group**, name it `Lights`, tick **Living Ceiling Light** and click **Create group**.
+   Open the options (**⋯**) of `Lights`, click **Add subgroup**, name it `Lamps`, tick **Living Floor Lamp** and click **Create subgroup**.
+   `Lamps` is now a group inside the group `Lights`, inside the room.
+3. Back on the **Dashboard**, click **Turn off room** on **Living Room**: every device card in the room is `OFF`, including the two lights that are
+   inside the groups. The button now says **Turn on room**.
+4. Click **Turn on room**: every device of the room is on again, including the **Living Floor Lamp**, which was off at the start. It is the same
+   button whether a device is in a group or not.
+5. *Skipped devices.* Click **Turn off floor** on **Floor 2**: the **Bedroom Lamp** is `OFF`. Then click **Turn on floor**: the lamp is on again, but the
+   **Bedroom AC** stays `FAULT` and no error is shown. The area action skips what cannot be switched on.
+6. *A whole floor.* Click **Turn off floor** on **Floor 1**: the devices of the Living Room and the Kitchen are all `OFF`. It is one command, so
+   click **Undo “Turn off Floor 1”** at the top of the page and both rooms are back to what they were.
+7. Open **Command history**: each click above is one row (`Turn off Living Room`, `Turn on Living Room`, `Turn off Floor 2`, `Turn on Floor 2`).
+   The name of the room or floor is in the command.
+8. On **Rooms**, open the options (**⋯**) of `Lights`, click **Delete group** and confirm. The subgroup `Lamps` moves up under the room, and no device
+   is deleted: they are all still in **Living Room**.
+
+> **Not visible on the frontend:** there is no power button on a single group or on the whole home, only on floors and rooms. The backend takes
+> a group id or the home id too. The watts of each floor and room are added up by the frontend, not by the Composite, and the frontend does not call the
+> backend's tree endpoint. Show the `HomeComponent` calls (`devices()`, `powerWatts()`) in the classes.
+
+## Command (Nejar)
+
+Every action is a command, so it can be undone, redone and read in the history. Log in as Omar. Do the Undo and Redo steps on the **Dashboard**
+without leaving it: the page remembers what it undid, and it forgets that when you open another page.
+
+1. Open **Devices** and turn the **Kitchen Light** switch off. Open the **Dashboard**: the header has **Undo “Turn off Kitchen Light”**. Click it: the light is
+   `ONLINE` again. A button **Redo “Turn off Kitchen Light”** appears. Click **Redo**: the light is off again. Click **Undo** once more to leave it on.
+2. *Settings.* On **Devices**, drag the **Living Ceiling Light** brightness to 30% and let go (one command per release). On the **Dashboard** click the
+   **Undo** button: the brightness is back at 80%, the value it had before the command.
+3. *A scene is one command.* Open **Scenes** and click **Run** on **Movie Night**. Look at the **Dashboard**: the **Kitchen Light** is off, the **Living Ceiling Light** is at 20%,
+   the **Living Floor Lamp** is on at 30% and the **TV Plug** is on.
+4. Click **Undo “Movie Night”**: all six steps are reversed together. The Kitchen Light is on, the Floor Lamp is off again, the ceiling light is at 80%, and the
+   TV Plug stays on because it was already on before the scene. Click **Redo “Movie Night”**: the whole scene runs again.
+5. Click **Undo “Movie Night”** again, then click **Turn off room** on the **Bedroom** card. The **Redo** button disappears: a new command ends the old redo chain.
+6. *Only what was on comes back.* The Bedroom Lamp is now off. Click **Good Night**: every light and AC that was on is off. Open **Command history**.
+7. The table shows the newest command first: `Good Night`, then `Turn off Bedroom`, with **Latest command** on the first row. Only the latest row has an **Undo** button.
+   Click it: the **Kitchen Light**, the **Living Ceiling Light** and the **Living Room AC** come back, but the **Bedroom Lamp** stays `OFF` (it was off before) and the
+   **Bedroom AC** stays in `FAULT`. `Good Night` leaves the list, and **Redo “Good Night”** appears on the page.
+8. Log in as Mona in another browser and open **Command history**: the same list, and the **Who** column shows who ran each command. She can use **Undo** too, because the
+   history belongs to the whole home.
+
+> **Not visible on the frontend or in the API:** the old values each command keeps for undo (`wasOn`, `oldValues`), and the scene rollback
+> when one step fails (`MacroCommand` undoes the steps already done). Show them in `TurnOffCommand`, `ApplySettingsCommand` and `MacroCommand`.
+> The history is kept in memory, so after a restart of the backend **Command history** is empty.
+
+
 
 ## Strategy (Sorour)
 

@@ -234,15 +234,15 @@ Names only need to be non-blank. Devices aren't part of the topology: list them 
 (each `DeviceDto` has its `roomId`), or read the whole tree with power from `GET /homes/{homeId}/tree`.
 
 ### `GET /homes/{homeId}/floors` -> 200
-The topology only: floors, their rooms, and each room's groups. No devices and no watts.
+The topology only: floors, their rooms, and each room's groups (a subgroup has its parent's id in `parentGroupId`). No devices and no watts.
 ```json
 [ { "id": "floor-1", "name": "Floor 1", "rooms": [
     { "id": "room-living", "name": "Living Room", "groups": [
-        { "id": "group-lamps", "name": "Lamps", "deviceIds": ["dev-living-ceiling", "dev-living-lamp"] } ] } ] } ]
+        { "id": "group-lamps", "name": "Lamps", "deviceIds": ["dev-living-ceiling", "dev-living-lamp"], "parentGroupId": null } ] } ] } ]
 ```
 
 ### `GET /homes/{homeId}/tree` -> 200
-The Composite tree: `HOME` → `FLOOR` → `ROOM` → `GROUP` (if any) → `DEVICE`. A grouped device sits under its group, the others
+The Composite tree: `HOME` → `FLOOR` → `ROOM` → `GROUP` (if any, and a group can hold subgroups) → `DEVICE`. A grouped device sits under its group, the others
 straight under their room (a device whose room is unknown, straight under the home). `powerWatts` is the sum of everything below the node (rounded to 0.1 W), `deviceCount` the number of
 devices below it, and `status` is set on `DEVICE` nodes only.
 ```json
@@ -266,13 +266,16 @@ Body `{ "name": "Study" }`. Returns the room (`{ id, name, groups }`).
 Only a room with no devices (`409 ROOM_NOT_EMPTY`). Its groups are deleted with it.
 
 ### `POST /homes/{homeId}/rooms/{roomId}/groups` -> 200 / `PUT /homes/{homeId}/groups/{groupId}` -> 200
-Body `{ "name": "Lamps", "deviceIds": ["dev-living-ceiling"] }`, at least one device. `PUT` replaces the name and every device.
-Returns the group (`{ id, name, deviceIds }`). Groups don't nest. Every device must be in the group's room and in no other group of
-that room, else `400 BAD_REQUEST` ("… is not a free device in this room").
+Body `{ "name": "Lamps", "deviceIds": ["dev-living-ceiling"], "parentGroupId": null }`, at least one device. `parentGroupId` is optional:
+set it to put the group inside another group of the same room (a subgroup), or leave it out or `null` for a group directly in the room.
+`PUT` replaces the name, the parent and every device (so `null` moves the group back to the room).
+Returns the group (`{ id, name, deviceIds, parentGroupId }`). Every device must be in the group's room and in no other group of
+that room, else `400 BAD_REQUEST` ("… is not a free device in this room"). A parent in another room, or one that would make a loop,
+is also a `400 BAD_REQUEST`.
 
 ### `DELETE /homes/{homeId}/groups/{groupId}` -> 204
-Only ungroups its devices; they stay in their room. Deleting a device takes it out of its group, and a group left with no
-devices is deleted.
+Only ungroups its devices; they stay in their room. Its subgroups move up to the room. Deleting a device takes it out of its group, and a group left with no
+devices and no subgroups is deleted.
 
 ### `GET /homes/{homeId}/scenes` -> 200
 Any member. `steps` is the number of steps.
@@ -308,7 +311,7 @@ Any member. Turns off every light and AC that isn't OFFLINE, as one command name
 - `off`: every device that isn't OFFLINE.
 - `on`: every device that is `OFF`. FAULT and OFFLINE devices are skipped, so one broken device doesn't fail the rest.
 
-The command is named `Turn off <area name>` / `Turn on <area name>` in the history. If there is nothing to switch, nothing is
+The command is named `Turn off <area name>` / `Turn on <area name>` in the history (the home's own name in the tree is `Home`). If there is nothing to switch, nothing is
 recorded. Guests go through the Proxy: `403 ACCESS_DENIED` outside their rooms or hours. Unknown area: `404 NOT_FOUND`.
 
 ### `GET /homes/{homeId}/history` -> 200

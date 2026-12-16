@@ -1,0 +1,117 @@
+@startuml m3-command
+!pragma layout smetana
+title Command - undoable device actions, scenes and history
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "command" {
+  interface DeviceCommand <<Command>> {
+    +execute()
+    +undo()
+    +describe() : String
+  }
+  class TurnOnCommand <<ConcreteCommand>> {
+    -device : ManagedDevice
+    -wasOff : boolean
+    +execute()
+    +undo()
+    +describe() : String
+  }
+  class TurnOffCommand <<ConcreteCommand>> {
+    -device : ManagedDevice
+    -wasOn : boolean
+    +execute()
+    +undo()
+    +describe() : String
+  }
+  class ApplySettingsCommand <<ConcreteCommand>> {
+    -device : ManagedDevice
+    -settings : Map
+    -oldValues : Map
+    -wasOn : boolean
+    +execute()
+    +undo()
+    +describe() : String
+  }
+  class MacroCommand <<ConcreteCommand>> {
+    -name : String
+    -commands : List
+    +execute()
+    +undo()
+    +describe() : String
+  }
+  class CommandInvoker <<Invoker>> {
+    -controller : DeviceController
+    -history : Map
+    -redoable : Map
+    +run(userId, homeId, command, deviceIds)
+    +undo(userId, homeId) : Optional
+    +redo(userId, homeId) : Optional
+    +history(homeId) : List
+    +redoSize(homeId) : int
+    -reverseOf(command) : DeviceCommand
+  }
+}
+
+package "adapter" {
+  interface ManagedDevice <<Receiver>> {
+    +getStatus() : DeviceStatus
+    +getReadings() : Map
+    +turnOn()
+    +turnOff()
+    +applySetting(key, value)
+  }
+}
+
+package "proxy" {
+  interface DeviceController {
+    +execute(userId, command, deviceId)
+    +executeAll(userId, command, deviceIds)
+  }
+}
+
+package "service" {
+  class SceneService <<Client>> {
+    +run(userId, homeId, sceneId)
+    +goodNight(userId, homeId)
+    +areaOn(userId, homeId, areaId)
+    +areaOff(userId, homeId, areaId)
+    +undo(userId, homeId) : UndoResult
+    +redo(userId, homeId) : UndoResult
+    +history(userId, homeId) : List
+  }
+  class HomeService <<Client>> {
+    +turnOn(userId, deviceId)
+    +turnOff(userId, deviceId)
+    +updateSettings(userId, deviceId, settings)
+  }
+}
+
+package "energy" {
+  class SwitchPolicyCommand
+  class EnergyManager <<Client>>
+}
+
+DeviceCommand <|.. TurnOnCommand
+DeviceCommand <|.. TurnOffCommand
+DeviceCommand <|.. ApplySettingsCommand
+DeviceCommand <|.. MacroCommand
+DeviceCommand <|.. SwitchPolicyCommand
+MacroCommand o--> "1..*" DeviceCommand : commands
+
+TurnOnCommand --> ManagedDevice : receiver
+TurnOffCommand --> ManagedDevice : receiver
+ApplySettingsCommand --> ManagedDevice : receiver
+
+CommandInvoker --> DeviceController : runs through
+CommandInvoker o--> "0..50" DeviceCommand : undo history
+CommandInvoker o--> DeviceCommand : redo stack
+
+SceneService --> CommandInvoker
+HomeService --> CommandInvoker
+EnergyManager --> CommandInvoker
+SceneService ..> MacroCommand : creates
+SceneService ..> TurnOnCommand : creates
+SceneService ..> TurnOffCommand : creates
+SceneService ..> ApplySettingsCommand : creates
+@enduml
