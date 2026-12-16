@@ -130,7 +130,39 @@ without leaving it: the page remembers what it undid, and it forgets that when y
 > when one step fails (`MacroCommand` undoes the steps already done). Show them in `TurnOffCommand`, `ApplySettingsCommand` and `MacroCommand`.
 > The history is kept in memory, so after a restart of the backend **Command history** is empty.
 
+## Observer (Basma)
 
+Every sensor reading goes to one SensorHub, and four observers (RuleEngine, ThresholdAlertObserver, LiveReadingsObserver, UserSubscriptionObserver) each react to it in their own way. Log in as Omar.
+
+To send a reading right away, open Devices, click the sensor's name, and use Demo tools › Simulate a reading (pick the metric, type a value, click Send).
+
+Alert observer. Open Devices, click Kitchen Motion Sensor, and in Demo tools send metric battery, value 10. Open Alerts: a WARNING Kitchen Motion Sensor battery is low (10%). Send 10 again: no second alert, it is raised once per crossing. Send 80, then 10 again: a new alert.
+Rule observer. Open Automations: the rule Cool the living room runs when the Living Temperature Probe goes above 26. Click Living Temperature Probe in Devices, and send metric temperature, value 24: nothing runs. Send 28: Automations › Rule history shows temperature = 28.0 with result SUCCESS. Send 28 again within 60 seconds: it does not run (cooldown).
+Subscription observer. As Mona, open Devices, click Living Temperature Probe and turn on Follow this device. Open My subscriptions: the probe is listed. As Omar, send 29 from Demo tools: Mona's value on My subscriptions changes live.
+As Mona, click Unfollow on My subscriptions and send another reading as Omar: Mona's page no longer gets it.
+
+API only: as Mona, POST /subscriptions with { "deviceId": "dev-living-temp", "metric": "temperature" }: 201. The same call again: 409 ALREADY_SUBSCRIBED.
+Why not on the frontend: the Follow control shows the device as already followed, so the same request cannot be sent twice.
+
+Not visible on the frontend or in the API: which observer got the reading. If one observer throws, SensorHub prints Observer failed: ... in the backend's console and still calls the others. Show this in SensorHub.notifyObservers.
+
+## Builder (Basma)
+
+RuleBuilder assembles a rule step by step, and only build() creates the Rule, after checking that nothing required is missing. Log in as Omar and open Automations. Step 2 uses a time range, so run this between 18:00 and 23:59 Cairo time.
+
+Click New rule. Rule name: Kitchen night light.
+WHEN: pick Sensor reading, sensor Kitchen Motion Sensor, metric motion, operator >, threshold 0.
+IF: click Add condition › Time range, from 18:00 to 23:59.
+THEN: click Add action, pick Kitchen Light and Turn on. In Settings, set Cooldown to 30 seconds. The In plain words box shows the whole rule. Click Create rule: it appears on Automations, enabled.
+In Devices, turn the Kitchen Light off. Open Kitchen Motion Sensor › Demo tools, send metric motion, value 1. The light turns on, and Rule history shows motion = 1.0, SUCCESS, turn on Kitchen Light.
+Turn the light off and send motion again within 30 seconds: nothing happens. After 30 seconds it runs again.
+On Automations, turn the rule's switch off and send motion again: nothing happens.
+Open the rule, remove its only action (the remove button on the action row) and click Save rule: "Add at least one action."
+
+API only: POST /homes/home-maadi/rules with an empty action list: 400 "At least one action is required". With a trigger on a light instead of a sensor: 400 "Trigger device must be a sensor".
+Why not on the frontend: the editor checks these fields first, and its sensor picker only lists sensors.
+
+Not visible on the frontend or in the API: the chain new RuleBuilder(name).id(..).forHome(..).when(..).addCondition(..).addAction(..).build() in RuleService.toRule, and that the Rule constructor is package-private. Show this in the code.
 
 ## Strategy (Sorour)
 
