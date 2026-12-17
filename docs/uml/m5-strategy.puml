@@ -3,30 +3,26 @@
 title Strategy - energy policies
 skinparam classAttributeIconSize 0
 hide empty members
-
-package "energy" {
-  class EnergyManager <<Context>> {
-    -activePolicies : Map
-    +setPolicy(userId, homeId, name) : EnergyPolicy
-    +getPolicy(userId, homeId) : EnergyPolicy
-    +compare(userId, homeId) : List
-    +topConsumers(userId, homeId)
-  }
-  interface EnergyPolicy <<Strategy>> {
-    +getName() : String
-    +commandFor(device) : Optional
-    +estimateDailyKwh(devices) : double
-  }
-  abstract class AbstractEnergyPolicy {
-    #isUsable(device) : boolean
-    #isOn(device) : boolean
-    #kwh(devices, kind, hours, share) : double
-  }
-  class ComfortPolicy <<ConcreteStrategy>>
-  class EcoPolicy <<ConcreteStrategy>>
-  class AwayPolicy <<ConcreteStrategy>>
+class EnergyManager <<Context>> {
+  -activePolicies : Map
+  +setPolicy(userId, homeId, name) : EnergyPolicy
+  +getPolicy(userId, homeId) : EnergyPolicy
+  +compare(userId, homeId) : List
+  +topConsumers(userId, homeId)
 }
-
+interface EnergyPolicy <<Strategy>> {
+  +getName() : String
+  +commandFor(device) : Optional
+  +estimateDailyKwh(devices) : double
+}
+abstract class AbstractEnergyPolicy {
+  #isUsable(device) : boolean
+  #isOn(device) : boolean
+  #kwh(devices, kind, hours, share) : double
+}
+class ComfortPolicy <<ConcreteStrategy>>
+class EcoPolicy <<ConcreteStrategy>>
+class AwayPolicy <<ConcreteStrategy>>
 EnergyManager o--> "1..*" EnergyPolicy : policies
 EnergyPolicy <|.. AbstractEnergyPolicy
 AbstractEnergyPolicy <|-- ComfortPolicy

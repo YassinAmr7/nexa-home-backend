@@ -3,54 +3,22 @@
 title Chain of Responsibility - alerts
 skinparam classAttributeIconSize 0
 hide empty members
-
-package "chain" {
-  abstract class AlertHandler <<Handler>> {
-    -next : AlertHandler
-    +setNext(next) : AlertHandler
-    +handle(alert)
-    #{abstract} canHandle(alert) : boolean
-    #{abstract} process(alert)
-  }
-  class InfoAlertHandler <<ConcreteHandler>>
-  class WarningAlertHandler <<ConcreteHandler>>
-  class CriticalAlertHandler <<ConcreteHandler>>
+class AlertService <<Client>> {
+  -chain : AlertHandler
 }
-
-package "service" {
-  class AlertService <<Client>> {
-    -chain : AlertHandler
-    +raise(homeId, deviceId, severity, message)
-    +onDeviceChanged(device)
-    +acknowledge(userId, homeId, alertId)
-    +resolve(userId, homeId, alertId)
-    +escalateOverdue(now) : int
-  }
+abstract class AlertHandler <<Handler>> {
+  -next : AlertHandler
+  +setNext(next) : AlertHandler
+  +handle(alert)
+  #{abstract} canHandle(alert) : boolean
+  #{abstract} process(alert)
 }
-
-package "entity" {
-  class Alert {
-    severity
-    message
-    escalated
-    acknowledged
-    resolved
-  }
-}
-
-package "enums" {
-  enum AlertSeverity {
-    INFO
-    WARNING
-    CRITICAL
-  }
-}
-
+class InfoAlertHandler <<ConcreteHandler>>
+class WarningAlertHandler <<ConcreteHandler>>
+class CriticalAlertHandler <<ConcreteHandler>>
+AlertService --> AlertHandler : first handler
 AlertHandler <|-- InfoAlertHandler
 AlertHandler <|-- WarningAlertHandler
 AlertHandler <|-- CriticalAlertHandler
 AlertHandler "0..1" <-- AlertHandler : next
-AlertService --> AlertHandler : first handler
-AlertHandler ..> Alert
-Alert --> AlertSeverity
 @enduml

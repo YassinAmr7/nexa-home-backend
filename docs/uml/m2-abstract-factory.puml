@@ -1,47 +1,34 @@
 @startuml m2-abstract-factory
 !pragma layout smetana
 title Abstract Factory - one factory per vendor
-left to right direction
 skinparam classAttributeIconSize 0
 hide empty members
-
-class DeviceRegistry <<Client>> {
-  -factories : Map<Vendor, VendorDeviceFactory>
-  +register(homeId, vendor, kind, name, roomId, params) : ManagedDevice
-  +catalog() : List<VendorCatalogEntry>
+left to right direction
+class DeviceRegistry <<Client>>
+interface VendorDeviceFactory <<AbstractFactory>> {
+  +vendor() : Vendor
+  +supportedKinds() : Set<DeviceKind>
+  +createLight(spec) : ManagedDevice
+  +createPlug(spec) : ManagedDevice
+  +createThermostat(spec) : ManagedDevice
+  +createSensor(spec) : ManagedDevice
 }
-
-package "factory" {
-  interface VendorDeviceFactory <<AbstractFactory>> {
-    +vendor() : Vendor
-    +supportedKinds() : Set<DeviceKind>
-    +createLight(spec) : ManagedDevice
-    +createPlug(spec) : ManagedDevice
-    +createThermostat(spec) : ManagedDevice
-    +createSensor(spec) : ManagedDevice
-  }
-  class LumaXFactory <<ConcreteFactory>>
-  class VoltHomeFactory <<ConcreteFactory>>
-  class ThermaCoreFactory <<ConcreteFactory>>
-}
-
-package "adapter" {
-  interface ManagedDevice <<AbstractProduct>>
-  class LumaXLightAdapter <<ConcreteProduct>>
-  class LumaXMotionSensorAdapter <<ConcreteProduct>>
-  class VoltHomeLightAdapter <<ConcreteProduct>>
-  class VoltHomePlugAdapter <<ConcreteProduct>>
-  class VoltHomeSensorAdapter <<ConcreteProduct>>
-  class ThermaCoreThermostatAdapter <<ConcreteProduct>>
-  class ThermaCoreSensorAdapter <<ConcreteProduct>>
-}
-
+class LumaXFactory <<ConcreteFactory>>
+class VoltHomeFactory <<ConcreteFactory>>
+class ThermaCoreFactory <<ConcreteFactory>>
+interface ManagedDevice <<AbstractProduct>>
+class LumaXLightAdapter <<ConcreteProduct>>
+class LumaXMotionSensorAdapter <<ConcreteProduct>>
+class VoltHomeLightAdapter <<ConcreteProduct>>
+class VoltHomePlugAdapter <<ConcreteProduct>>
+class VoltHomeSensorAdapter <<ConcreteProduct>>
+class ThermaCoreThermostatAdapter <<ConcreteProduct>>
+class ThermaCoreSensorAdapter <<ConcreteProduct>>
 DeviceRegistry --> VendorDeviceFactory : picks by vendor
 DeviceRegistry --> ManagedDevice : keeps live devices
 VendorDeviceFactory <|.. LumaXFactory
 VendorDeviceFactory <|.. VoltHomeFactory
 VendorDeviceFactory <|.. ThermaCoreFactory
-
 LumaXFactory ..> LumaXLightAdapter : creates
 LumaXFactory ..> LumaXMotionSensorAdapter : creates
 VoltHomeFactory ..> VoltHomeLightAdapter : creates
@@ -49,5 +36,4 @@ VoltHomeFactory ..> VoltHomePlugAdapter : creates
 VoltHomeFactory ..> VoltHomeSensorAdapter : creates
 ThermaCoreFactory ..> ThermaCoreThermostatAdapter : creates
 ThermaCoreFactory ..> ThermaCoreSensorAdapter : creates
-
 @enduml

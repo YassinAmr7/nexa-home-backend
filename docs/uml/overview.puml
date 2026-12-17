@@ -1,0 +1,55 @@
+@startuml overview
+!pragma layout smetana
+skinparam defaultFontSize 15
+skinparam shadowing false
+hide empty members
+hide circle
+title Nexa Home - major components and how the 10 patterns connect
+
+class "REST controllers" as Api
+class SceneService <<Composite: Client>>
+class RuleService <<Builder: Director>>
+class EnergyManager <<Strategy: Context>>
+class DeviceRegistry <<Abstract Factory: Client>>
+class AlertService <<Chain: Client>>
+
+class CommandInvoker <<Command: Invoker>>
+class DeviceControlProxy <<Proxy: Proxy>>
+class RealDeviceController <<Proxy: RealSubject>>
+
+interface VendorDeviceFactory <<Abstract Factory>>
+abstract class AbstractDeviceAdapter <<Adapter / State: Context>>
+class "Vendor SDKs" as Sdks <<Adapter: Adaptee>>
+interface DeviceState <<State>>
+interface HomeComponent <<Composite: Component>>
+
+class SensorHub <<Observer: Subject>>
+class RuleEngine <<Observer: ConcreteObserver>>
+class RuleBuilder <<Builder>>
+interface EnergyPolicy <<Strategy>>
+abstract class AlertHandler <<Chain: Handler>>
+
+Api --> SceneService
+Api --> RuleService
+Api --> EnergyManager
+Api --> DeviceRegistry
+
+SceneService --> HomeComponent : area devices
+SceneService --> CommandInvoker : runs commands
+EnergyManager --> EnergyPolicy : active policy
+EnergyManager --> CommandInvoker : policy commands
+CommandInvoker --> DeviceControlProxy : every action
+DeviceControlProxy --> RealDeviceController : if allowed
+RealDeviceController --> AbstractDeviceAdapter : executes on
+
+DeviceRegistry --> VendorDeviceFactory : create device
+VendorDeviceFactory ..> AbstractDeviceAdapter : builds
+AbstractDeviceAdapter --> Sdks : wraps
+AbstractDeviceAdapter --> DeviceState : current state
+DeviceRegistry --> AlertService : status changed
+AlertService --> AlertHandler : handle(alert)
+
+RuleService --> RuleBuilder : builds rules
+RuleService --> RuleEngine : adds rules
+SensorHub --> RuleEngine : readings
+@enduml
