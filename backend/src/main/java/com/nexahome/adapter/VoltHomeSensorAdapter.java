@@ -3,14 +3,33 @@ package com.nexahome.adapter;
 import java.util.Map;
 
 import com.nexahome.enums.DeviceKind;
+import com.nexahome.enums.Vendor;
 import com.nexahome.factory.DeviceSpec;
-import com.nexahome.vendor.VoltHomeClient;
+import com.nexahome.vendor.VoltHomeSensorApi;
 
-// Adapter: VoltHome temperature/humidity sensor
-public class VoltHomeSensorAdapter extends AbstractVoltHomeAdapter {
-    public VoltHomeSensorAdapter(DeviceSpec spec, VoltHomeClient client) {
-        super(spec, DeviceKind.SENSOR, client);
+// Adapter: VoltHomeSensorApi -> SmartDevice (temperature and humidity)
+public class VoltHomeSensorAdapter extends AbstractDeviceAdapter {
+    private final VoltHomeSensorApi sensor;
+
+    public VoltHomeSensorAdapter(DeviceSpec spec, VoltHomeSensorApi sensor) {
+        super(spec, Vendor.VOLTHOME, DeviceKind.SENSOR);
+        this.sensor = sensor;
         initStatusFromVendor();
+    }
+
+    @Override
+    protected void vendorTurnOn() {
+        sensor.start();
+    }
+
+    @Override
+    protected void vendorTurnOff() {
+        sensor.stop();
+    }
+
+    @Override
+    protected boolean isVendorOn() {
+        return sensor.isRunning();
     }
 
     @Override
@@ -20,15 +39,28 @@ public class VoltHomeSensorAdapter extends AbstractVoltHomeAdapter {
 
     @Override
     protected Map<String, Object> vendorReadings() {
-        VoltHomeStatus s = status();
-        return Map.of("temperature", round1(s.tempC()), "humidity", round1(s.humidity()));
+        return Map.of("temperature", round1(sensor.getTempC()), "humidity", round1(sensor.getHumidity()));
+    }
+
+    @Override
+    protected double vendorPowerWatts() {
+        return sensor.readMeter() / 1000.0;
+    }
+
+    @Override
+    protected Map<String, String> vendorSnapshot() {
+        return Map.of();
+    }
+
+    @Override
+    protected void vendorRestore(Map<String, String> settings) {
     }
 
     @Override
     protected void vendorInject(String metric, double value) {
         switch (metric) {
-            case "temperature" -> client.simulateEnvironment(value, null);
-            case "humidity" -> client.simulateEnvironment(null, value);
+            case "temperature" -> sensor.simulateTempC(value);
+            case "humidity" -> sensor.simulateHumidity(value);
             default -> super.vendorInject(metric, value);
         }
     }

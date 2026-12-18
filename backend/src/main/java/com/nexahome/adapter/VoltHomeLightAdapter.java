@@ -3,14 +3,33 @@ package com.nexahome.adapter;
 import java.util.Map;
 
 import com.nexahome.enums.DeviceKind;
+import com.nexahome.enums.Vendor;
 import com.nexahome.factory.DeviceSpec;
-import com.nexahome.vendor.VoltHomeClient;
+import com.nexahome.vendor.VoltHomeBulbApi;
 
-// Adapter: VoltHome bulb, brightness % -> dim 0.0-1.0
-public class VoltHomeLightAdapter extends AbstractVoltHomeAdapter {
-    public VoltHomeLightAdapter(DeviceSpec spec, VoltHomeClient client) {
-        super(spec, DeviceKind.LIGHT, client);
+// Adapter: VoltHomeBulbApi -> SmartDevice (brightness % -> 0.0-1.0, milliwatts -> watts)
+public class VoltHomeLightAdapter extends AbstractDeviceAdapter {
+    private final VoltHomeBulbApi bulb;
+
+    public VoltHomeLightAdapter(DeviceSpec spec, VoltHomeBulbApi bulb) {
+        super(spec, Vendor.VOLTHOME, DeviceKind.LIGHT);
+        this.bulb = bulb;
         initStatusFromVendor();
+    }
+
+    @Override
+    protected void vendorTurnOn() {
+        bulb.switchOn();
+    }
+
+    @Override
+    protected void vendorTurnOff() {
+        bulb.switchOff();
+    }
+
+    @Override
+    protected boolean isVendorOn() {
+        return bulb.isOn();
     }
 
     @Override
@@ -23,27 +42,36 @@ public class VoltHomeLightAdapter extends AbstractVoltHomeAdapter {
             throw new IllegalArgumentException("brightness must be 0-100");
         }
         if (percent == 0) {
-            vendorTurnOff();
+            bulb.switchOff();
         } else {
-            command("{\"cmd\":\"dim\",\"value\":" + (percent / 100.0) + "}");
+            bulb.setDim(percent / 100.0);
         }
     }
 
     @Override
     protected Map<String, Object> vendorReadings() {
-        return Map.of("brightness", (int) Math.round(status().dim() * 100));
+        return Map.of("brightness", brightnessPercent());
+    }
+
+    @Override
+    protected double vendorPowerWatts() {
+        return bulb.readMeter() / 1000.0;
     }
 
     @Override
     protected Map<String, String> vendorSnapshot() {
-        return Map.of("brightness", Integer.toString((int) Math.round(status().dim() * 100)),
-                "ratedWatts", Double.toString(client.getLoadMilliwatts() / 1000.0));
+        return Map.of("brightness", Integer.toString(brightnessPercent()),
+                "ratedWatts", Double.toString(bulb.getRatedMilliwatts() / 1000.0));
     }
 
     @Override
     protected void vendorRestore(Map<String, String> settings) {
         if (settings.containsKey("brightness")) {
-            command("{\"cmd\":\"dim\",\"value\":" + (Integer.parseInt(settings.get("brightness")) / 100.0) + "}");
+            bulb.setDim(Integer.parseInt(settings.get("brightness")) / 100.0);
         }
+    }
+
+    private int brightnessPercent() {
+        return (int) Math.round(bulb.getDim() * 100);
     }
 }

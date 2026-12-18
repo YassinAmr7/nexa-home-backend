@@ -12,7 +12,9 @@ import com.nexahome.adapter.VoltHomeSensorAdapter;
 import com.nexahome.enums.DeviceKind;
 import com.nexahome.enums.Vendor;
 import com.nexahome.exception.UnsupportedDeviceException;
-import com.nexahome.vendor.VoltHomeClient;
+import com.nexahome.vendor.VoltHomeBulbApi;
+import com.nexahome.vendor.VoltHomePlugApi;
+import com.nexahome.vendor.VoltHomeSensorApi;
 
 @Component
 public class VoltHomeFactory implements VendorDeviceFactory {
@@ -28,16 +30,14 @@ public class VoltHomeFactory implements VendorDeviceFactory {
 
     @Override
     public ManagedDevice createLight(DeviceSpec spec) {
-        VoltHomeClient client = new VoltHomeClient(spec.serial("VH"), VoltHomeClient.Model.BULB,
-                milliwatts(spec.param("ratedWatts", 8)));
-        return new VoltHomeLightAdapter(spec, client);
+        VoltHomeBulbApi bulb = new VoltHomeBulbApi(spec.serial("VH"), milliwatts(spec.param("ratedWatts", 8)));
+        return new VoltHomeLightAdapter(spec, bulb);
     }
 
     @Override
     public ManagedDevice createPlug(DeviceSpec spec) {
-        VoltHomeClient client = new VoltHomeClient(spec.serial("VH"), VoltHomeClient.Model.PLUG,
-                milliwatts(spec.param("loadWatts", 60)));
-        return new VoltHomePlugAdapter(spec, client);
+        VoltHomePlugApi plug = new VoltHomePlugApi(spec.serial("VH"), milliwatts(spec.param("loadWatts", 60)));
+        return new VoltHomePlugAdapter(spec, plug);
     }
 
     @Override
@@ -47,7 +47,7 @@ public class VoltHomeFactory implements VendorDeviceFactory {
 
     @Override
     public ManagedDevice createSensor(DeviceSpec spec) {
-        return new VoltHomeSensorAdapter(spec, new VoltHomeClient(spec.serial("VH"), VoltHomeClient.Model.ENV_SENSOR, 0));
+        return new VoltHomeSensorAdapter(spec, new VoltHomeSensorApi(spec.serial("VH")));
     }
 
     private static long milliwatts(double watts) {
