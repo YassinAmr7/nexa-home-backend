@@ -27,9 +27,6 @@ abstract class AbstractDeviceAdapter {
   #{abstract} vendorReadings() : Map
   #{abstract} vendorPowerWatts() : double
 }
-abstract class AbstractVoltHomeAdapter {
-  #command(json) : VoltHomeStatus
-}
 class LumaXLightAdapter <<Adapter>>
 class LumaXMotionSensorAdapter <<Adapter>>
 class VoltHomeLightAdapter <<Adapter>>
@@ -47,9 +44,22 @@ class LumaXMotionApi <<Adaptee>> {
   +disarm()
   +getBatteryByte() : int
 }
-class VoltHomeClient <<Adaptee>> {
-  +send(jsonCommand) : String
+class VoltHomeBulbApi <<Adaptee>> {
+  +switchOn()
+  +switchOff()
+  +setDim(double)
   +readMeter() : long
+}
+class VoltHomePlugApi <<Adaptee>> {
+  +closeRelay()
+  +openRelay()
+  +readMeter() : long
+}
+class VoltHomeSensorApi <<Adaptee>> {
+  +start()
+  +stop()
+  +getTempC() : double
+  +getHumidity() : double
 }
 class ThermaCoreUnit <<Adaptee>> {
   +activate(boolean)
@@ -66,15 +76,16 @@ SmartDevice <|-- ManagedDevice
 ManagedDevice <|.. AbstractDeviceAdapter
 AbstractDeviceAdapter <|-- LumaXLightAdapter
 AbstractDeviceAdapter <|-- LumaXMotionSensorAdapter
-AbstractDeviceAdapter <|-- AbstractVoltHomeAdapter
+AbstractDeviceAdapter <|-- VoltHomeLightAdapter
+AbstractDeviceAdapter <|-- VoltHomePlugAdapter
+AbstractDeviceAdapter <|-- VoltHomeSensorAdapter
 AbstractDeviceAdapter <|-- ThermaCoreThermostatAdapter
 AbstractDeviceAdapter <|-- ThermaCoreSensorAdapter
-AbstractVoltHomeAdapter <|-- VoltHomeLightAdapter
-AbstractVoltHomeAdapter <|-- VoltHomePlugAdapter
-AbstractVoltHomeAdapter <|-- VoltHomeSensorAdapter
 LumaXLightAdapter --> LumaXBulbApi
 LumaXMotionSensorAdapter --> LumaXMotionApi
-AbstractVoltHomeAdapter --> VoltHomeClient
+VoltHomeLightAdapter --> VoltHomeBulbApi
+VoltHomePlugAdapter --> VoltHomePlugApi
+VoltHomeSensorAdapter --> VoltHomeSensorApi
 ThermaCoreThermostatAdapter --> ThermaCoreUnit
 ThermaCoreSensorAdapter --> ThermaCoreProbe
 @enduml
