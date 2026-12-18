@@ -1,6 +1,6 @@
 package com.nexahome.builder;
 
-public interface RuleAction {
+public interface IAction {
     void execute();
 
     default String describe() {

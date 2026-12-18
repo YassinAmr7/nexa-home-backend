@@ -443,7 +443,7 @@ public class RuleService {
         };
     }
 
-    private RuleAction toAction(ActionSpec a) {
+    private IAction toAction(ActionSpec a) {
 
         return switch (a.getType()) {
 

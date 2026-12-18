@@ -6,7 +6,6 @@ import java.util.List;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
-import com.nexahome.builder.RuleEngine;
 import com.nexahome.builder.RuleRun;
 import com.nexahome.dto.RuleDtos.RuleExecutionDto;
 import com.nexahome.entity.RuleEntity;

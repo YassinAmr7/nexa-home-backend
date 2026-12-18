@@ -1,5 +1,8 @@
-package com.nexahome.builder;
+package com.nexahome.service;
 
+import com.nexahome.builder.ICondition;
+import com.nexahome.builder.Rule;
+import com.nexahome.builder.RuleRun;
 import com.nexahome.dto.SensorReading;
 import com.nexahome.enums.DeviceStatus;
 import com.nexahome.observer.SensorHub;
