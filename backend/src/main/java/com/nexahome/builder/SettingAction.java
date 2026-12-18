@@ -3,7 +3,7 @@ package com.nexahome.builder;
 import com.nexahome.service.DeviceRegistry;
 import java.util.Objects;
 
-public class SettingAction implements RuleAction {
+public class SettingAction implements IAction {
     private final DeviceRegistry devices;
     private final String deviceId;
     private final String key;

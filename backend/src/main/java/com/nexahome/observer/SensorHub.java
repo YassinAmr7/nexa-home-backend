@@ -2,6 +2,8 @@
 package com.nexahome.observer;
 
 import com.nexahome.dto.SensorReading;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -10,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 @Service
 public class SensorHub implements SensorSubject {
+    private static final Logger log = LoggerFactory.getLogger(SensorHub.class);
 
     private final List<SensorObserver> observers =
             new CopyOnWriteArrayList<>();
@@ -49,10 +52,7 @@ public class SensorHub implements SensorSubject {
                 observer.onReading(reading);
 
             } catch (RuntimeException e) {
-
-                System.err.println(
-                        "Observer failed: " + e.getMessage()
-                );
+                log.error("Sensor observer {} failed", observer.getClass().getName(), e);
             }
         }
     }

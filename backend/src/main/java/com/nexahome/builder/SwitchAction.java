@@ -3,7 +3,7 @@ package com.nexahome.builder;
 import com.nexahome.service.DeviceRegistry;
 import java.util.Objects;
 
-public class SwitchAction implements RuleAction {
+public class SwitchAction implements IAction {
     private final DeviceRegistry devices;
     private final String deviceId;
     private final boolean turnOn;

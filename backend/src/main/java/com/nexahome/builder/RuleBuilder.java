@@ -11,7 +11,7 @@ public class RuleBuilder {
     private String homeId;
     private Trigger trigger;
     private final List<ICondition> conditions = new ArrayList<>();
-    private final List<RuleAction> actions = new ArrayList<>();
+    private final List<IAction> actions = new ArrayList<>();
     private Duration cooldown = Duration.ZERO;
     private boolean enabled = true;
 
@@ -26,7 +26,7 @@ public class RuleBuilder {
         return this;
     }
 
-    public RuleBuilder addAction(RuleAction action) {
+    public RuleBuilder addAction(IAction action) {
         if (action == null) throw new IllegalArgumentException("Action cannot be null");
         actions.add(action);
         return this;
@@ -41,11 +41,19 @@ public class RuleBuilder {
     public RuleBuilder enabled(boolean enabled) { this.enabled = enabled; return this; }
 
     public Rule build() {
-        if (id == null || id.isBlank()) throw new IllegalStateException("Rule ID is required");
-        if (name == null || name.isBlank()) throw new IllegalStateException("Rule name is required");
-        if (homeId == null || homeId.isBlank()) throw new IllegalStateException("Home ID is required");
+        validate();
+        return new Rule(id, name, homeId, trigger, actions, conditions, cooldown, enabled);
+    }
+
+    private void validate() {
+        requireText(id, "Rule ID is required");
+        requireText(name, "Rule name is required");
+        requireText(homeId, "Home ID is required");
         if (trigger == null) throw new IllegalStateException("A trigger is required");
         if (actions.isEmpty()) throw new IllegalStateException("At least one action is required");
-        return new Rule(id, name, homeId, trigger, actions, conditions, cooldown, enabled);
+    }
+
+    private static void requireText(String value, String message) {
+        if (value == null || value.isBlank()) throw new IllegalStateException(message);
     }
 }
