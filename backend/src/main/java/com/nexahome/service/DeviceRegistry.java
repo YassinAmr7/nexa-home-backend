@@ -18,7 +18,6 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 import com.nexahome.adapter.ManagedDevice;
-import com.nexahome.builder.RuleEngine;
 import com.nexahome.dto.DeviceDtos.DeviceDto;
 import com.nexahome.dto.DeviceDtos.KindOffer;
 import com.nexahome.dto.DeviceDtos.StatusChangeDto;

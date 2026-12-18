@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.nexahome.builder.RuleEngine;
 import com.nexahome.entity.Floor;
 import com.nexahome.entity.Room;
 import com.nexahome.entity.RuleEntity;
